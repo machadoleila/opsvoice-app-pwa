@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="OpsVoice" />
+  <title>OpsVoice - Operações de Campo</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <script>
+    (function () {
+      const baseAppUrl = "https://script.google.com/macros/s/AKfycbwFIGhqy0nVCxDCwdufZFgX1OlaMgYhizPyu_7u10qMuSU-U5YxCbwnzNTatj-Vewzc/exec";
+      const params = new URLSearchParams(window.location.search);
+      const clienteUrl = params.get("cliente");
+      const clienteSalvo = localStorage.getItem("opsvoice_cliente");
+      const clienteFinal = (clienteUrl || clienteSalvo || "DEMO").trim().toUpperCase();
+
+      localStorage.setItem("opsvoice_cliente", clienteFinal);
+
+      const destino = new URL(baseAppUrl);
+      destino.searchParams.set("cliente", clienteFinal);
+
+      window.location.replace(destino.toString());
+    })();
+  </script>
+</body>
+</html>

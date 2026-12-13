@@ -1,0 +1,21 @@
+{
+  "name": "OpsVoice - Operações de Campo",
+  "short_name": "OpsVoice",
+  "description": "Registro operacional por voz e inteligência artificial para gestão de frotas, abastecimentos e manutenção em campo.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "pt-BR",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

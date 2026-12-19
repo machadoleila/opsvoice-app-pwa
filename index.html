@@ -16,16 +16,25 @@
     html, body {
       width: 100%;
       height: 100%;
+      overflow: hidden;
       background-color: #0f172a;
       color: #f8fafc;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
   </style>
 </head>
 <body>
+  <iframe id="appFrame" allow="microphone; clipboard-read; clipboard-write"></iframe>
+
   <script>
     (function () {
-      const baseAppUrl = "https://script.google.com/macros/s/AKfycbwFIGhqy0nVCxDCwdufZFgX1OlaMgYhizPyu_7u10qMuSU-U5YxCbwnzNTatj-Vewzc/exec";
+      const baseAppUrl = "https://script.google.com/macros/s/AKfycbwFlGhqy0nVCxDCwdufZFgX1OlaMgYhizPyu_7u10qMuSU-U5YxCbwnzNTatj-Vewzc/exec";
       const params = new URLSearchParams(window.location.search);
       const clienteUrl = params.get("cliente");
       const clienteSalvo = localStorage.getItem("opsvoice_cliente");
@@ -36,7 +45,13 @@
       const destino = new URL(baseAppUrl);
       destino.searchParams.set("cliente", clienteFinal);
 
-      window.location.replace(destino.toString());
+      document.getElementById("appFrame").src = destino.toString();
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(function (err) {
+          console.log("Erro ao registar Service Worker:", err);
+        });
+      }
     })();
   </script>
 </body>

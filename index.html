@@ -13,44 +13,162 @@
   <link rel="apple-touch-icon" href="./icon.svg" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #0f172a;
+    body {
+      min-height: 100vh;
+      background: #0f172a;
       color: #f8fafc;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
     }
-    iframe {
+    .card {
       width: 100%;
-      height: 100%;
-      border: none;
-      display: block;
+      max-width: 460px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.35);
     }
+    .header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+    .header img {
+      width: 64px;
+      height: 64px;
+      border-radius: 14px;
+      margin-bottom: 10px;
+    }
+    h1 { font-size: 1.4rem; margin-bottom: 4px; }
+    p.hint { font-size: 0.9rem; color: #cbd5e1; line-height: 1.4; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      margin-top: 14px;
+      margin-bottom: 6px;
+    }
+    input, textarea {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 12px;
+      font-size: 1rem;
+    }
+    textarea { min-height: 120px; resize: vertical; }
+    .btn-primary {
+      width: 100%;
+      margin-top: 16px;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: #16a34a;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-secondary {
+      width: 100%;
+      margin-top: 10px;
+      padding: 11px;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      background: transparent;
+      color: #e2e8f0;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    .status {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      display: none;
+      line-height: 1.4;
+    }
+    .status.ok { display: block; background: #14532d; border: 1px solid #22c55e; color: #dcfce7; }
+    .status.warn { display: block; background: #422006; border: 1px solid #f59e0b; color: #fef3c7; }
   </style>
 </head>
 <body>
-  <iframe id="appFrame" allow="microphone; clipboard-read; clipboard-write"></iframe>
+  <div class="card">
+    <div class="header">
+      <img src="./icon.svg" alt="OpsVoice" />
+      <h1>OpsVoice</h1>
+      <p class="hint">Toque no microfone (🎤) do teclado do celular para ditar ou digite o lançamento.</p>
+    </div>
+
+    <label for="clienteInput">Código do cliente</label>
+    <input id="clienteInput" type="text" value="DEMO" />
+
+    <label for="textoInput">Transcrição (pode corrigir se precisar)</label>
+    <textarea id="textoInput" placeholder="Ex.: Roberto, máquina 97K9, 12:40, abasteci 60 litros de diesel..."></textarea>
+
+    <button id="btnEnviar" class="btn-primary" type="button">Enviar para Planilha</button>
+    <button id="btnAbrirApp" class="btn-secondary" type="button">Abrir App Direto (Google)</button>
+
+    <div id="statusBox" class="status"></div>
+  </div>
 
   <script>
     (function () {
       const baseAppUrl = "https://script.google.com/macros/s/AKfycbwFlGhqy0nVCxDCwdufZFgX1OlaMgYhizPyu_7u10qMuSU-U5YxCbwnzNTatj-Vewzc/exec";
       const params = new URLSearchParams(window.location.search);
-      const clienteUrl = params.get("cliente");
       const clienteSalvo = localStorage.getItem("opsvoice_cliente");
-      const clienteFinal = (clienteUrl || clienteSalvo || "DEMO").trim().toUpperCase();
+      const clienteInicial = (params.get("cliente") || clienteSalvo || "DEMO").trim().toUpperCase();
 
-      localStorage.setItem("opsvoice_cliente", clienteFinal);
+      const clienteInput = document.getElementById("clienteInput");
+      const textoInput = document.getElementById("textoInput");
+      const statusBox = document.getElementById("statusBox");
+      clienteInput.value = clienteInicial;
 
-      const destino = new URL(baseAppUrl);
-      destino.searchParams.set("cliente", clienteFinal);
+      function montarUrl() {
+        const cli = (clienteInput.value || "DEMO").trim().toUpperCase();
+        localStorage.setItem("opsvoice_cliente", cli);
+        const url = new URL(baseAppUrl);
+        url.searchParams.set("cliente", cli);
+        return { url, cli };
+      }
 
-      document.getElementById("appFrame").src = destino.toString();
+      document.getElementById("btnAbrirApp").addEventListener("click", function () {
+        const { url } = montarUrl();
+        window.open(url.toString(), "_blank", "noopener,noreferrer");
+      });
+
+      document.getElementById("btnEnviar").addEventListener("click", async function () {
+        const texto = textoInput.value.trim();
+        if (!texto) {
+          statusBox.className = "status warn";
+          statusBox.textContent = "Digite ou dite um lançamento antes de enviar.";
+          return;
+        }
+
+        const { url } = montarUrl();
+        url.searchParams.set("texto", texto);
+        url.searchParams.set("origem", "pwa_vercel");
+
+        statusBox.className = "status warn";
+        statusBox.textContent = "Enviando lançamento...";
+
+        try {
+          await fetch(url.toString(), { method: "GET", mode: "no-cors" });
+          statusBox.className = "status ok";
+          statusBox.textContent = "Solicitação enviada! Confira na planilha; se o seu script exigir a tela oficial, use 'Abrir App Direto (Google)'.";
+          textoInput.value = "";
+        } catch (e) {
+          statusBox.className = "status warn";
+          statusBox.textContent = "Não foi possível enviar em segundo plano. Toque em 'Abrir App Direto (Google)' para concluir.";
+        }
+      });
 
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js").catch(function (err) {
-          console.log("Erro ao registar Service Worker:", err);
-        });
+        navigator.serviceWorker.register("./sw.js").catch(function () {});
       }
     })();
   </script>

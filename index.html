@@ -13,177 +13,38 @@
   <link rel="apple-touch-icon" href="./icon.svg" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      min-height: 100vh;
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
       background: #0f172a;
-      color: #f8fafc;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
     }
-    .card {
+    iframe {
       width: 100%;
-      max-width: 460px;
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 16px;
-      padding: 24px;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
-    }
-    .header { text-align: center; margin-bottom: 18px; }
-    .header img { width: 64px; height: 64px; border-radius: 14px; margin-bottom: 10px; }
-    h1 { font-size: 1.4rem; margin-bottom: 4px; }
-    p.hint { font-size: 0.9rem; color: #cbd5e1; line-height: 1.4; }
-    label { display: block; font-size: 0.85rem; color: #cbd5e1; margin-top: 14px; margin-bottom: 6px; }
-    input, textarea {
-      width: 100%;
-      border-radius: 10px;
-      border: 1px solid #475569;
-      background: #0f172a;
-      color: #f8fafc;
-      padding: 12px;
-      font-size: 1rem;
-    }
-    textarea { min-height: 120px; resize: vertical; }
-    .btn-primary {
-      width: 100%;
-      margin-top: 16px;
-      padding: 14px;
+      height: 100%;
       border: none;
-      border-radius: 10px;
-      background: #16a34a;
-      color: #fff;
-      font-size: 1rem;
-      font-weight: 700;
-      cursor: pointer;
+      display: block;
     }
-    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-secondary {
-      width: 100%;
-      margin-top: 10px;
-      padding: 11px;
-      border: 1px solid #475569;
-      border-radius: 10px;
-      background: transparent;
-      color: #e2e8f0;
-      font-size: 0.92rem;
-      cursor: pointer;
-    }
-    .status {
-      margin-top: 14px;
-      padding: 12px;
-      border-radius: 10px;
-      font-size: 0.9rem;
-      display: none;
-      line-height: 1.4;
-      word-break: break-word;
-    }
-    .status.ok { display: block; background: #14532d; border: 1px solid #22c55e; color: #dcfce7; }
-    .status.warn { display: block; background: #422006; border: 1px solid #f59e0b; color: #fef3c7; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="header">
-      <img src="./icon.svg" alt="OpsVoice" />
-      <h1>OpsVoice</h1>
-      <p class="hint">Toque no microfone do teclado do celular para ditar ou digite o lançamento.</p>
-    </div>
-
-    <label for="clienteInput">Código do cliente</label>
-    <input id="clienteInput" type="text" value="DEMO" />
-
-    <label for="textoInput">Transcrição (pode corrigir se precisar)</label>
-    <textarea id="textoInput" placeholder="Ex.: Roberto, máquina 97K9, 12:40, abasteci 60 litros de diesel..."></textarea>
-
-    <button id="btnEnviar" class="btn-primary" type="button">Enviar para Planilha</button>
-    <button id="btnAbrirApp" class="btn-secondary" type="button">Abrir App Direto (Google)</button>
-
-    <div id="statusBox" class="status"></div>
-  </div>
+  <iframe
+    id="appFrame"
+    allow="microphone; clipboard-read; clipboard-write"
+    title="OpsVoice"
+  ></iframe>
 
   <script>
     (function () {
       const baseAppUrl = "https://script.google.com/macros/s/AKfycbz8tNH9TpifDYbinF2KtNna8CWQuvo_i8pCOh-YZA8GVpBOcb5Dg-IT4a-eH9KXc5lx/exec";
       const params = new URLSearchParams(window.location.search);
-      const clienteSalvo = localStorage.getItem("opsvoice_cliente");
-      const clienteInicial = (params.get("cliente") || clienteSalvo || "DEMO").trim().toUpperCase();
+      const cliente = (params.get("cliente") || localStorage.getItem("opsvoice_cliente") || "DEMO").trim().toUpperCase();
+      localStorage.setItem("opsvoice_cliente", cliente);
 
-      const clienteInput = document.getElementById("clienteInput");
-      const textoInput = document.getElementById("textoInput");
-      const statusBox = document.getElementById("statusBox");
-      const btnEnviar = document.getElementById("btnEnviar");
-      clienteInput.value = clienteInicial;
+      const url = new URL(baseAppUrl);
+      url.searchParams.set("cliente", cliente);
 
-      function setStatus(tipo, mensagem) {
-        statusBox.className = "status " + tipo;
-        statusBox.textContent = mensagem;
-      }
-
-      function montarUrl(incluirTexto) {
-        const cli = (clienteInput.value || "DEMO").trim().toUpperCase();
-        localStorage.setItem("opsvoice_cliente", cli);
-        const url = new URL(baseAppUrl);
-        url.searchParams.set("cliente", cli);
-        if (incluirTexto) {
-          const txt = textoInput.value.trim();
-          if (txt) {
-            url.searchParams.set("texto", txt);
-            url.searchParams.set("origem", "pwa_vercel");
-          }
-        }
-        return url;
-      }
-
-      document.getElementById("btnAbrirApp").addEventListener("click", function () {
-        const url = montarUrl(Boolean(textoInput.value.trim()));
-        window.open(url.toString(), "_blank", "noopener,noreferrer");
-      });
-
-      btnEnviar.addEventListener("click", async function () {
-        const texto = textoInput.value.trim();
-        if (!texto) {
-          setStatus("warn", "Digite ou dite um lançamento antes de enviar.");
-          return;
-        }
-
-        const url = montarUrl(true);
-        btnEnviar.disabled = true;
-        setStatus("warn", "Enviando lançamento e aguardando confirmação...");
-
-        try {
-          const resp = await fetch(url.toString(), {
-            method: "GET",
-            redirect: "follow",
-            cache: "no-store"
-          });
-          const raw = await resp.text();
-          let data = null;
-          try { data = JSON.parse(raw); } catch (_) {}
-
-          if (data && data.ok) {
-            const id = data.resultado && data.resultado.id ? data.resultado.id : "OK";
-            setStatus("ok", "Gravado com sucesso! ID: " + id);
-            textoInput.value = "";
-            return;
-          }
-
-          if (data && data.ok === false) {
-            setStatus("warn", "Erro no Apps Script: " + (data.erro || "falha ao gravar."));
-            return;
-          }
-
-          // Fallback para navegadores móveis que bloqueiam leitura de resposta após redirect do Google
-          await fetch(url.toString(), { method: "GET", mode: "no-cors", cache: "no-store" });
-          setStatus("warn", "Resposta não confirmada pelo navegador. Confira a planilha; se não entrar, toque em 'Abrir App Direto (Google)'.");
-        } catch (err) {
-          setStatus("warn", "Falha de rede no envio (" + err.message + "). Toque em 'Abrir App Direto (Google)' para enviar direto.");
-        } finally {
-          btnEnviar.disabled = false;
-        }
-      });
+      document.getElementById("appFrame").src = url.toString();
 
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker.register("./sw.js").catch(function () {});

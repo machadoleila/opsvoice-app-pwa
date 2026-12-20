@@ -3,41 +3,229 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0f172a" />
-  <title>OpsVoice</title>
-  <link rel="manifest" href="./manifest.json" />
+  <title>OpsVoice — Lançamentos</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Poppins", "Open Sans", Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 640px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    p.sub { margin: 0 0 20px; color: #cbd5e1; font-size: 14px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .full { grid-column: 1 / -1; }
+    label {
+      display: block;
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 14px;
+    }
+    textarea { min-height: 92px; resize: vertical; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: #2563eb; color: #fff; flex: 1; }
+    .btn-voice { background: #0f766e; color: #fff; }
+    .btn-secondary { background: #334155; color: #f8fafc; }
+    .status {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      display: none;
+      background: #0f172a;
+      border: 1px solid #475569;
+    }
+    .status.ok { display: block; border-color: #22c55e; color: #86efac; }
+    .status.err { display: block; border-color: #ef4444; color: #fca5a5; }
+    @media (max-width: 560px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
-<body style="background:#0f172a;color:#f8fafc;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
-  <main style="max-width:420px;width:90%;padding:24px;border-radius:12px;background:#1e293b;">
-    <h1 style="margin:0 0 12px;font-size:20px;">OpsVoice</h1>
-    <p id="status" style="margin:0 0 16px;font-size:14px;color:#cbd5e1;">Pronto para enviar lançamento.</p>
-    <button id="btnTeste" type="button" style="width:100%;padding:12px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">
-      Testar envio para planilha
-    </button>
+<body>
+  <main class="card">
+    <h1>OpsVoice</h1>
+    <p class="sub">Registre o lançamento por texto ou voz e envie direto para a planilha.</p>
+
+    <form id="formLancamento">
+      <div class="grid">
+        <div>
+          <label for="data">Data</label>
+          <input id="data" name="data" type="date" required />
+        </div>
+        <div>
+          <label for="hora">Hora</label>
+          <input id="hora" name="hora" type="time" step="1" required />
+        </div>
+        <div>
+          <label for="operador">Operador / Matrícula</label>
+          <input id="operador" name="operador" type="text" placeholder="Ex: ROBSON/0647" required />
+        </div>
+        <div>
+          <label for="equipamento">Equipamento</label>
+          <input id="equipamento" name="equipamento" type="text" placeholder="Ex: TRATOR / MAQUINA 97K9" required />
+        </div>
+        <div>
+          <label for="categoria">Categoria</label>
+          <select id="categoria" name="categoria">
+            <option value="TRATOR">TRATOR</option>
+            <option value="CAMINHÃO">CAMINHÃO</option>
+            <option value="CAMINHONETE">CAMINHONETE</option>
+            <option value="PICAP">PICAP</option>
+            <option value="CAMPO">CAMPO</option>
+            <option value="ESCRITORIO">ESCRITORIO</option>
+            <option value="ABASTECIMENTO">ABASTECIMENTO</option>
+          </select>
+        </div>
+        <div>
+          <label for="diesel">Diesel (L)</label>
+          <input id="diesel" name="diesel" type="number" step="0.01" placeholder="Ex: 62" />
+        </div>
+        <div class="full">
+          <label for="descricao">Descrição do relato</label>
+          <textarea id="descricao" name="descricao" placeholder="Fale ou escreva o que aconteceu..." required></textarea>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn-voice" id="btnVoz">Falar relato</button>
+        <button type="submit" class="btn-primary" id="btnEnviar">Enviar para planilha</button>
+        <button type="button" class="btn-secondary" id="btnLimpar">Limpar</button>
+      </div>
+    </form>
+
+    <div id="status" class="status"></div>
   </main>
+
   <script>
+    const form = document.getElementById("formLancamento");
     const statusEl = document.getElementById("status");
-    document.getElementById("btnTeste").addEventListener("click", async () => {
-      statusEl.textContent = "A enviar...";
+    const btnVoz = document.getElementById("btnVoz");
+    const btnEnviar = document.getElementById("btnEnviar");
+    const btnLimpar = document.getElementById("btnLimpar");
+
+    function preencherDataHora() {
+      const agora = new Date();
+      document.getElementById("data").value = agora.toISOString().slice(0, 10);
+      document.getElementById("hora").value = agora.toTimeString().slice(0, 8);
+    }
+
+    function mostrarStatus(texto, tipo) {
+      statusEl.textContent = texto;
+      statusEl.className = "status " + tipo;
+    }
+
+    preencherDataHora();
+
+    btnLimpar.addEventListener("click", () => {
+      form.reset();
+      preencherDataHora();
+      statusEl.className = "status";
+    });
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition && btnVoz) {
+      const recognition = new SpeechRecognition();
+      recognition.lang = "pt-BR";
+      recognition.interimResults = false;
+
+      btnVoz.addEventListener("click", () => {
+        mostrarStatus("Ouvindo... fale o relato.", "ok");
+        recognition.start();
+      });
+
+      recognition.onresult = (event) => {
+        const fala = event.results[0][0].transcript;
+        const campo = document.getElementById("descricao");
+        campo.value = campo.value ? campo.value + " " + fala : fala;
+        mostrarStatus("Texto capturado por voz. Revise e clique em Enviar.", "ok");
+      };
+
+      recognition.onerror = () => {
+        mostrarStatus("Não foi possível capturar o áudio. Você pode digitar normalmente.", "err");
+      };
+    } else if (btnVoz) {
+      btnVoz.disabled = true;
+      btnVoz.textContent = "Voz indisponível neste navegador";
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      btnEnviar.disabled = true;
+      mostrarStatus("Enviando lançamento...", "ok");
+
+      const payload = {
+        data: document.getElementById("data").value,
+        hora: document.getElementById("hora").value,
+        operador: document.getElementById("operador").value.trim(),
+        equipamento: document.getElementById("equipamento").value.trim(),
+        categoria: document.getElementById("categoria").value,
+        diesel: document.getElementById("diesel").value.trim(),
+        descricao: document.getElementById("descricao").value.trim(),
+        origem: "pwa-form"
+      };
+
       try {
-        const res = await fetch("/api/lancamento", {
+        const resp = await fetch("/api/lancamento", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            cliente: "DEMO",
-            operador: "LEILA",
-            equipamento: "TRATOR",
-            tipo: "ABASTECIMENTO",
-            valor: "10",
-            observacao: "teste via vercel"
-          })
+          body: JSON.stringify(payload)
         });
-        const data = await res.json();
-        statusEl.textContent = res.ok && data.ok
-          ? "Enviado com sucesso para a planilha."
-          : "Erro: " + JSON.stringify(data.error || data);
+        const data = await resp.json().catch(() => ({}));
+
+        if (!resp.ok) {
+          throw new Error(data.error || data.message || ("Erro HTTP " + resp.status));
+        }
+
+        mostrarStatus("Enviado com sucesso para a planilha!", "ok");
+        document.getElementById("descricao").value = "";
+        document.getElementById("diesel").value = "";
+        preencherDataHora();
       } catch (err) {
-        statusEl.textContent = "Falha de rede: " + err.message;
+        mostrarStatus("Falha ao enviar: " + err.message, "err");
+      } finally {
+        btnEnviar.disabled = false;
       }
     });
   </script>

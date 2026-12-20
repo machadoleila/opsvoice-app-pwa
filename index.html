@@ -2,51 +2,19 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f172a" />
   <title>OpsVoice</title>
   <link rel="manifest" href="./manifest.json" />
-  <style>
-    body { margin:0; font-family: sans-serif; background:#0f172a; color:#f8fafc; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; }
-    .box { width:100%; max-width:440px; background:#1e293b; border:1px solid #334155; border-radius:14px; padding:22px; }
-    label { display:block; margin-top:12px; font-size:14px; color:#cbd5e1; }
-    input, textarea { width:100%; margin-top:6px; padding:12px; border-radius:10px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:15px; }
-    textarea { min-height:110px; }
-    button { width:100%; margin-top:14px; padding:14px; border:0; border-radius:10px; font-size:16px; font-weight:700; cursor:pointer; }
-    .go { background:#16a34a; color:#fff; }
-    .open { background:#334155; color:#fff; }
-  </style>
 </head>
-<body>
-  <div class="box">
-    <h2>OpsVoice</h2>
-    <label>Código do cliente</label>
-    <input id="cli" value="DEMO" />
-    <label>Transcrição</label>
-    <textarea id="txt" placeholder="Dite ou digite o lançamento..."></textarea>
-    <button class="go" id="enviar">Enviar para o Apps Script (abre e grava)</button>
-    <button class="open" id="soAbrir">Apenas abrir o OpsVoice no Google</button>
-  </div>
+<body style="background:#0f172a;color:#f8fafc;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
+  <p>Abrindo OpsVoice...</p>
   <script>
     const BASE = "https://script.google.com/macros/s/AKfycbz8tNH9TpifDYbinF2KtNna8CWQuvo_i8pCOh-YZA8GVpBOcb5Dg-IT4a-eH9KXc5lx/exec";
-    const cliEl = document.getElementById("cli");
-    const txtEl = document.getElementById("txt");
-    cliEl.value = localStorage.getItem("opsvoice_cli") || "DEMO";
-
-    function ir(comTexto) {
-      const cli = (cliEl.value || "DEMO").trim().toUpperCase();
-      localStorage.setItem("opsvoice_cli", cli);
-      const u = new URL(BASE);
-      u.searchParams.set("cliente", cli);
-      if (comTexto && txtEl.value.trim()) {
-        u.searchParams.set("texto", txtEl.value.trim());
-        u.searchParams.set("origem", "pwa_vercel");
-      }
-      window.location.href = u.toString();
-    }
-
-    document.getElementById("enviar").onclick = () => ir(true);
-    document.getElementById("soAbrir").onclick = () => ir(false);
+    const cli = (localStorage.getItem("opsvoice_cli") || "DEMO").trim().toUpperCase();
+    const url = new URL(BASE);
+    url.searchParams.set("cliente", cli);
+    window.location.replace(url.toString());
   </script>
 </body>
 </html>

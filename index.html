@@ -30,27 +30,13 @@
       border: 1px solid #334155;
       border-radius: 16px;
       padding: 24px;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
     }
-    .header {
-      text-align: center;
-      margin-bottom: 18px;
-    }
-    .header img {
-      width: 64px;
-      height: 64px;
-      border-radius: 14px;
-      margin-bottom: 10px;
-    }
+    .header { text-align: center; margin-bottom: 18px; }
+    .header img { width: 64px; height: 64px; border-radius: 14px; margin-bottom: 10px; }
     h1 { font-size: 1.4rem; margin-bottom: 4px; }
     p.hint { font-size: 0.9rem; color: #cbd5e1; line-height: 1.4; }
-    label {
-      display: block;
-      font-size: 0.85rem;
-      color: #cbd5e1;
-      margin-top: 14px;
-      margin-bottom: 6px;
-    }
+    label { display: block; font-size: 0.85rem; color: #cbd5e1; margin-top: 14px; margin-bottom: 6px; }
     input, textarea {
       width: 100%;
       border-radius: 10px;
@@ -73,6 +59,7 @@
       font-weight: 700;
       cursor: pointer;
     }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-secondary {
       width: 100%;
       margin-top: 10px;
@@ -91,6 +78,7 @@
       font-size: 0.9rem;
       display: none;
       line-height: 1.4;
+      word-break: break-word;
     }
     .status.ok { display: block; background: #14532d; border: 1px solid #22c55e; color: #dcfce7; }
     .status.warn { display: block; background: #422006; border: 1px solid #f59e0b; color: #fef3c7; }
@@ -101,7 +89,7 @@
     <div class="header">
       <img src="./icon.svg" alt="OpsVoice" />
       <h1>OpsVoice</h1>
-      <p class="hint">Toque no microfone (🎤) do teclado do celular para ditar ou digite o lançamento.</p>
+      <p class="hint">Toque no microfone do teclado do celular para ditar ou digite o lançamento.</p>
     </div>
 
     <label for="clienteInput">Código do cliente</label>
@@ -126,44 +114,74 @@
       const clienteInput = document.getElementById("clienteInput");
       const textoInput = document.getElementById("textoInput");
       const statusBox = document.getElementById("statusBox");
+      const btnEnviar = document.getElementById("btnEnviar");
       clienteInput.value = clienteInicial;
 
-      function montarUrl() {
+      function setStatus(tipo, mensagem) {
+        statusBox.className = "status " + tipo;
+        statusBox.textContent = mensagem;
+      }
+
+      function montarUrl(incluirTexto) {
         const cli = (clienteInput.value || "DEMO").trim().toUpperCase();
         localStorage.setItem("opsvoice_cliente", cli);
         const url = new URL(baseAppUrl);
         url.searchParams.set("cliente", cli);
-        return { url, cli };
+        if (incluirTexto) {
+          const txt = textoInput.value.trim();
+          if (txt) {
+            url.searchParams.set("texto", txt);
+            url.searchParams.set("origem", "pwa_vercel");
+          }
+        }
+        return url;
       }
 
       document.getElementById("btnAbrirApp").addEventListener("click", function () {
-        const { url } = montarUrl();
+        const url = montarUrl(Boolean(textoInput.value.trim()));
         window.open(url.toString(), "_blank", "noopener,noreferrer");
       });
 
-      document.getElementById("btnEnviar").addEventListener("click", async function () {
+      btnEnviar.addEventListener("click", async function () {
         const texto = textoInput.value.trim();
         if (!texto) {
-          statusBox.className = "status warn";
-          statusBox.textContent = "Digite ou dite um lançamento antes de enviar.";
+          setStatus("warn", "Digite ou dite um lançamento antes de enviar.");
           return;
         }
 
-        const { url } = montarUrl();
-        url.searchParams.set("texto", texto);
-        url.searchParams.set("origem", "pwa_vercel");
-
-        statusBox.className = "status warn";
-        statusBox.textContent = "Enviando lançamento...";
+        const url = montarUrl(true);
+        btnEnviar.disabled = true;
+        setStatus("warn", "Enviando lançamento e aguardando confirmação...");
 
         try {
-          await fetch(url.toString(), { method: "GET", mode: "no-cors" });
-          statusBox.className = "status ok";
-          statusBox.textContent = "Solicitação enviada! Confira na planilha; se o seu script exigir a tela oficial, use 'Abrir App Direto (Google)'.";
-          textoInput.value = "";
-        } catch (e) {
-          statusBox.className = "status warn";
-          statusBox.textContent = "Não foi possível enviar em segundo plano. Toque em 'Abrir App Direto (Google)' para concluir.";
+          const resp = await fetch(url.toString(), {
+            method: "GET",
+            redirect: "follow",
+            cache: "no-store"
+          });
+          const raw = await resp.text();
+          let data = null;
+          try { data = JSON.parse(raw); } catch (_) {}
+
+          if (data && data.ok) {
+            const id = data.resultado && data.resultado.id ? data.resultado.id : "OK";
+            setStatus("ok", "Gravado com sucesso! ID: " + id);
+            textoInput.value = "";
+            return;
+          }
+
+          if (data && data.ok === false) {
+            setStatus("warn", "Erro no Apps Script: " + (data.erro || "falha ao gravar."));
+            return;
+          }
+
+          // Fallback para navegadores móveis que bloqueiam leitura de resposta após redirect do Google
+          await fetch(url.toString(), { method: "GET", mode: "no-cors", cache: "no-store" });
+          setStatus("warn", "Resposta não confirmada pelo navegador. Confira a planilha; se não entrar, toque em 'Abrir App Direto (Google)'.");
+        } catch (err) {
+          setStatus("warn", "Falha de rede no envio (" + err.message + "). Toque em 'Abrir App Direto (Google)' para enviar direto.");
+        } finally {
+          btnEnviar.disabled = false;
         }
       });
 

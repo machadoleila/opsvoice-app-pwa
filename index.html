@@ -8,13 +8,38 @@
   <link rel="manifest" href="./manifest.json" />
 </head>
 <body style="background:#0f172a;color:#f8fafc;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
-  <p>Abrindo OpsVoice...</p>
+  <main style="max-width:420px;width:90%;padding:24px;border-radius:12px;background:#1e293b;">
+    <h1 style="margin:0 0 12px;font-size:20px;">OpsVoice</h1>
+    <p id="status" style="margin:0 0 16px;font-size:14px;color:#cbd5e1;">Pronto para enviar lançamento.</p>
+    <button id="btnTeste" type="button" style="width:100%;padding:12px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">
+      Testar envio para planilha
+    </button>
+  </main>
   <script>
-    const BASE = "https://script.google.com/macros/s/AKfycbz8tNH9TpifDYbinF2KtNna8CWQuvo_i8pCOh-YZA8GVpBOcb5Dg-IT4a-eH9KXc5lx/exec";
-    const cli = (localStorage.getItem("opsvoice_cli") || "DEMO").trim().toUpperCase();
-    const url = new URL(BASE);
-    url.searchParams.set("cliente", cli);
-    window.location.replace(url.toString());
+    const statusEl = document.getElementById("status");
+    document.getElementById("btnTeste").addEventListener("click", async () => {
+      statusEl.textContent = "A enviar...";
+      try {
+        const res = await fetch("/api/lancamento", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            cliente: "DEMO",
+            operador: "LEILA",
+            equipamento: "TRATOR",
+            tipo: "ABASTECIMENTO",
+            valor: "10",
+            observacao: "teste via vercel"
+          })
+        });
+        const data = await res.json();
+        statusEl.textContent = res.ok && data.ok
+          ? "Enviado com sucesso para a planilha."
+          : "Erro: " + JSON.stringify(data.error || data);
+      } catch (err) {
+        statusEl.textContent = "Falha de rede: " + err.message;
+      }
+    });
   </script>
 </body>
 </html>

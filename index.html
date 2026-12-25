@@ -40,7 +40,7 @@
       color: #cbd5e1;
       margin-bottom: 4px;
     }
-    input, select, textarea {
+    input, textarea {
       width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
@@ -49,7 +49,12 @@
       color: #f8fafc;
       font-size: 14px;
     }
-    textarea { min-height: 92px; resize: vertical; }
+    textarea { min-height: 110px; resize: vertical; }
+    .hint {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
     .actions {
       display: flex;
       flex-wrap: wrap;
@@ -86,10 +91,15 @@
 <body>
   <main class="card">
     <h1>OpsVoice</h1>
-    <p class="sub">Registre o lançamento por texto ou voz e envie direto para a planilha.</p>
+    <p class="sub">Fale ou escreva o relato que os campos são preenchidos automaticamente.</p>
 
     <form id="formLancamento">
       <div class="grid">
+        <div class="full">
+          <label for="descricao">Descrição do relato (voz ou texto)</label>
+          <textarea id="descricao" name="descricao" placeholder="Ex: Sou o Robson matrícula 0647, estou com a picap placa B30T40, abasteci 62 litros de diesel..." required></textarea>
+          <div class="hint">Ao falar ou digitar, o app tenta puxar Operador, Equipamento, Categoria e Diesel sozinho.</div>
+        </div>
         <div>
           <label for="data">Data</label>
           <input id="data" name="data" type="date" required />
@@ -100,31 +110,15 @@
         </div>
         <div>
           <label for="operador">Operador / Matrícula</label>
-          <input id="operador" name="operador" type="text" placeholder="Ex: ROBSON/0647" required />
+          <input id="operador" name="operador" type="text" placeholder="Automático do relato (ou digite)" />
         </div>
         <div>
           <label for="equipamento">Equipamento</label>
-          <input id="equipamento" name="equipamento" type="text" placeholder="Ex: TRATOR / MAQUINA 97K9" required />
-        </div>
-        <div>
-          <label for="categoria">Categoria</label>
-          <select id="categoria" name="categoria">
-            <option value="TRATOR">TRATOR</option>
-            <option value="CAMINHÃO">CAMINHÃO</option>
-            <option value="CAMINHONETE">CAMINHONETE</option>
-            <option value="PICAP">PICAP</option>
-            <option value="CAMPO">CAMPO</option>
-            <option value="ESCRITORIO">ESCRITORIO</option>
-            <option value="ABASTECIMENTO">ABASTECIMENTO</option>
-          </select>
-        </div>
-        <div>
-          <label for="diesel">Diesel (L)</label>
-          <input id="diesel" name="diesel" type="number" step="0.01" placeholder="Ex: 62" />
+          <input id="equipamento" name="equipamento" type="text" placeholder="Automático do relato (ou digite)" />
         </div>
         <div class="full">
-          <label for="descricao">Descrição do relato</label>
-          <textarea id="descricao" name="descricao" placeholder="Fale ou escreva o que aconteceu..." required></textarea>
+          <label for="categoria">Categoria / Placa</label>
+          <input id="categoria" name="categoria" type="text" placeholder="Ex: TRATOR, CAMINHÃO, PLACA B30T40 (automático)" />
         </div>
       </div>
 
@@ -144,6 +138,12 @@
     const btnVoz = document.getElementById("btnVoz");
     const btnEnviar = document.getElementById("btnEnviar");
     const btnLimpar = document.getElementById("btnLimpar");
+    const descricaoEl = document.getElementById("descricao");
+    const operadorEl = document.getElementById("operador");
+    const equipamentoEl = document.getElementById("equipamento");
+    const categoriaEl = document.getElementById("categoria");
+
+    let dieselDetectado = "";
 
     function preencherDataHora() {
       const agora = new Date();
@@ -156,10 +156,55 @@
       statusEl.className = "status " + tipo;
     }
 
+    function extrairCamposDoRelato(texto) {
+      const t = (texto || "").trim();
+      if (!t) return;
+
+      // Operador / Matrícula
+      const matMatch = t.match(/matr[ií]cula\s*[:\-]?\s*(\d{3,6})/i) || t.match(/\b(\d{4})\b/);
+      const nomeMatch = t.match(/(?:sou\s+o|sou\s+a|operador)\s+([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+)?)/i);
+      if (!operadorEl.value && (nomeMatch || matMatch)) {
+        const nome = nomeMatch ? nomeMatch[1].trim().toUpperCase() : "";
+        const mat = matMatch ? matMatch[1].trim() : "";
+        operadorEl.value = nome && mat ? `${nome}/${mat}` : (nome || mat);
+      }
+
+      // Equipamento
+      const eqMatch = t.match(/\b(m[aá]quina\s+[A-Za-z0-9]+|picap|pic\s*cap|pickup|caminhonete|caminh[aã]o(?:\s+ba[uú])?|trator(?:\s+de\s+plantio)?|fertilizadora|colheitadeira|campo|escrit[oó]rio)\b/i);
+      if (!equipamentoEl.value && eqMatch) {
+        equipamentoEl.value = eqMatch[1].replace(/\s+/g, " ").toUpperCase();
+      }
+
+      // Categoria / Placa
+      const placaMatch = t.match(/\bplaca\s*[:\-]?\s*([A-Z0-9]{7})\b/i);
+      if (!categoriaEl.value) {
+        if (placaMatch) {
+          categoriaEl.value = `PLACA ${placaMatch[1].toUpperCase()}`;
+        } else if (eqMatch) {
+          const eq = eqMatch[1].toUpperCase();
+          if (eq.includes("TRATOR")) categoriaEl.value = "TRATOR";
+          else if (eq.includes("CAMINHÃO") || eq.includes("CAMINHAO")) categoriaEl.value = "CAMINHÃO";
+          else if (eq.includes("CAMINHONETE")) categoriaEl.value = "CAMINHONETE";
+          else if (eq.includes("FERTILIZADORA")) categoriaEl.value = "FERTILIZADORA";
+        }
+      }
+
+      // Diesel (oculto, enviado para a coluna H)
+      const dieselMatch = t.match(/(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?diesel/i);
+      if (dieselMatch) {
+        dieselDetectado = dieselMatch[1].replace(",", ".");
+      }
+    }
+
     preencherDataHora();
+
+    descricaoEl.addEventListener("input", () => {
+      extrairCamposDoRelato(descricaoEl.value);
+    });
 
     btnLimpar.addEventListener("click", () => {
       form.reset();
+      dieselDetectado = "";
       preencherDataHora();
       statusEl.className = "status";
     });
@@ -177,9 +222,9 @@
 
       recognition.onresult = (event) => {
         const fala = event.results[0][0].transcript;
-        const campo = document.getElementById("descricao");
-        campo.value = campo.value ? campo.value + " " + fala : fala;
-        mostrarStatus("Texto capturado por voz. Revise e clique em Enviar.", "ok");
+        descricaoEl.value = descricaoEl.value ? descricaoEl.value + " " + fala : fala;
+        extrairCamposDoRelato(descricaoEl.value);
+        mostrarStatus("Texto capturado por voz! Confira os campos e clique em Enviar.", "ok");
       };
 
       recognition.onerror = () => {
@@ -192,17 +237,18 @@
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      extrairCamposDoRelato(descricaoEl.value);
       btnEnviar.disabled = true;
       mostrarStatus("Enviando lançamento...", "ok");
 
       const payload = {
         data: document.getElementById("data").value,
         hora: document.getElementById("hora").value,
-        operador: document.getElementById("operador").value.trim(),
-        equipamento: document.getElementById("equipamento").value.trim(),
-        categoria: document.getElementById("categoria").value,
-        diesel: document.getElementById("diesel").value.trim(),
-        descricao: document.getElementById("descricao").value.trim(),
+        operador: operadorEl.value.trim(),
+        equipamento: equipamentoEl.value.trim(),
+        categoria: categoriaEl.value.trim(),
+        diesel: dieselDetectado || "",
+        descricao: descricaoEl.value.trim(),
         origem: "pwa-form"
       };
 
@@ -218,9 +264,12 @@
           throw new Error(data.error || data.message || ("Erro HTTP " + resp.status));
         }
 
-        mostrarStatus("Enviado com sucesso para a planilha!", "ok");
-        document.getElementById("descricao").value = "";
-        document.getElementById("diesel").value = "";
+        mostrarStatus(`Enviado com sucesso! ID: ${data.id || "salvo"}`, "ok");
+        descricaoEl.value = "";
+        operadorEl.value = "";
+        equipamentoEl.value = "";
+        categoriaEl.value = "";
+        dieselDetectado = "";
         preencherDataHora();
       } catch (err) {
         mostrarStatus("Falha ao enviar: " + err.message, "err");

@@ -98,14 +98,14 @@
 <body>
   <main class="card">
     <h1>OpsVoice</h1>
-    <p class="sub">Fale ou escreva o relato no seu estilo (campo, máquina, RH ou diretoria). O sistema organiza para A:S.</p>
+    <p class="sub">Fale ou escreva o relato no seu estilo. O sistema organiza e envia para A:S.</p>
 
     <form id="formLancamento">
       <div class="grid">
         <div class="full">
           <label for="descricao">Descrição do relato (voz ou texto)</label>
-          <textarea id="descricao" name="descricao" placeholder="Ex: Operador Marcos matrícula 1020, trator 97K9, campo oeste, 40 litros de óleo diesel, 15 litros de óleo mineral, 10 litros de arla, 2 toneladas de fertilizante..." required></textarea>
-          <div class="hint">Mantém o relato integral na planilha e extrai insumos, local e responsável para o Dashboard.</div>
+          <textarea id="descricao" name="descricao" placeholder="Ex: Leandro 1719, fertilizadora no campo leste, 50L diesel, 20L óleo mineral, 10L arla, 2 toneladas de fertilizante..." required></textarea>
+          <div class="hint">Mantém o relato integral na planilha e extrai equipamento, categoria, insumos, local e operação.</div>
         </div>
         <div>
           <label for="data">Data</label>
@@ -117,19 +117,19 @@
         </div>
         <div>
           <label for="operador">Operador / Matrícula / Setor</label>
-          <input id="operador" name="operador" type="text" placeholder="Ex: MARCOS/1020 ou RH" />
+          <input id="operador" name="operador" type="text" placeholder="Ex: LEANDRO/1719 ou RH" />
         </div>
         <div>
           <label for="equipamento">Equipamento / Frente</label>
-          <input id="equipamento" name="equipamento" type="text" placeholder="Ex: MAQUINA 97K9 ou ADMINISTRATIVO" />
+          <input id="equipamento" name="equipamento" type="text" placeholder="Ex: MAQUINA FERTILIZADORA" />
         </div>
         <div>
           <label for="categoria">Categoria / Placa</label>
-          <input id="categoria" name="categoria" type="text" placeholder="Ex: PLACA B30T40 ou CORPORATIVO" />
+          <input id="categoria" name="categoria" type="text" placeholder="Ex: FERTILIZADORA" />
         </div>
         <div>
           <label for="local">Operação / Local</label>
-          <input id="local" name="local" type="text" placeholder="Ex: CAMPO OESTE ou ESCRITÓRIO" />
+          <input id="local" name="local" type="text" placeholder="Ex: CAMPO LESTE" />
         </div>
       </div>
 
@@ -172,7 +172,7 @@
       gasolina: 0,
       fertilizantes: 0,
       suplementos: 0,
-      manutencao: "registro via opsvoice",
+      manutencao: "tudo ok",
       ocorrencias: "tudo ok"
     };
 
@@ -190,62 +190,97 @@
       return v;
     }
 
-    function extrairNumeroFlexivel(texto, palavrasChave) {
-      const base = (texto || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase();
+    function removerAcentos(str) {
+      return (str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    }
+
+    function extrairNumeroFlexivel(texto, palavrasChave, opcoes = {}) {
+      const base = removerAcentos(texto);
 
       for (const kw of palavrasChave) {
-        const kwLimpo = kw
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .toLowerCase();
+        const kwLimpo = removerAcentos(kw);
 
         const antes = new RegExp(
-          `(\\d+(?:[.,]\\d+)?)\\s*(?:l|litros?|ml|kg|sacos?|sc|t|toneladas?)?\\s*(?:de\\s+|da\\s+|do\\s+)?(?:oleo\\s+)?${kwLimpo}\\b`,
+          `(\\d+(?:[.,]\\d+)?)\\s*(mil)?\\s*(l|litros?|ml|kg|sacos?|sc|t|toneladas?)?\\s*(?:de\\s+|da\\s+|do\\s+)?(?:oleo\\s+)?${kwLimpo}\\b`,
           "i"
         );
         const mAntes = base.match(antes);
-        if (mAntes) return Number(mAntes[1].replace(",", "."));
+        if (mAntes) {
+          let n = Number(mAntes[1].replace(",", "."));
+          if (mAntes[2]) n *= 1000;
+          const unidade = (mAntes[3] || "").toLowerCase();
+          if (opcoes.converterTonelada && (unidade === "t" || unidade.startsWith("ton"))) n *= 1000;
+          return Number.isNaN(n) ? 0 : n;
+        }
 
         const depois = new RegExp(
-          `\\b(?:oleo\\s+)?${kwLimpo}\\b\\s*(?:de\\s+|:|-)?\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:l|litros?|ml|kg|sacos?|sc|t|toneladas?)?`,
+          `\\b(?:oleo\\s+)?${kwLimpo}\\b\\s*(?:de\\s+|:|-)?\\s*(\\d+(?:[.,]\\d+)?)\\s*(mil)?\\s*(l|litros?|ml|kg|sacos?|sc|t|toneladas?)?`,
           "i"
         );
         const mDepois = base.match(depois);
-        if (mDepois) return Number(mDepois[1].replace(",", "."));
+        if (mDepois) {
+          let n = Number(mDepois[1].replace(",", "."));
+          if (mDepois[2]) n *= 1000;
+          const unidade = (mDepois[3] || "").toLowerCase();
+          if (opcoes.converterTonelada && (unidade === "t" || unidade.startsWith("ton"))) n *= 1000;
+          return Number.isNaN(n) ? 0 : n;
+        }
       }
       return 0;
     }
 
+    function montarOperacao(texto, localNorm, temFert) {
+      const base = removerAcentos(texto);
+      const manutMatch = texto.match(
+        /(?:manutencao|manutenção|revisao|revisão|troca\s+de\s+pneu|conserto|abastecimento|admissao|admissão|alinhamento|direcao|direção)[^.,;]*/i
+      );
+      if (manutMatch) return manutMatch[0].trim();
+
+      if (temFert || /fertiliz|adub/i.test(base)) {
+        return localNorm ? `Passar fertilizante no ${localNorm}` : "Passar fertilizante";
+      }
+
+      const trechoLimpo = texto.replace(/\s+/g, " ").trim();
+      if (!trechoLimpo) return "tudo ok";
+      return trechoLimpo.length > 90 ? `${trechoLimpo.slice(0, 87)}...` : trechoLimpo;
+    }
+
     function extrairTudo(texto, forcarSobrescrita = false) {
       const t = (texto || "").trim();
+      const base = removerAcentos(t);
 
-      extra = {
-        diesel: extrairNumeroFlexivel(t, ["diesel", "oleo diesel", "s10", "s500"]),
-        oleoMineral: extrairNumeroFlexivel(t, ["oleo mineral", "mineral"]),
-        arla: extrairNumeroFlexivel(t, ["arla", "arla 32", "oleo arla"]),
-        outrosOleos: extrairNumeroFlexivel(t, ["outros oleos", "outro oleo", "lubrificante", "graxa"]),
-        gasolina: extrairNumeroFlexivel(t, ["gasolina"]),
-        fertilizantes: extrairNumeroFlexivel(t, [
-          "fertilizante", "fertilizantes", "adubo", "adubos", "sementes", "semente", "insumo", "insumos"
-        ]),
-        suplementos: extrairNumeroFlexivel(t, ["suplemento", "suplementos", "limpeza", "limpezas"]),
-        manutencao: (
-          t.match(/(?:manutencao|manutenção|revisao|revisão|troca\s+de\s+pneu|conserto|abastecimento|admissao|admissão|alinhamento|direcao|direção)[^.,;]*/i)?.[0] ||
-          "registro via opsvoice"
-        ).trim(),
-        ocorrencias: /problema|quebr|falha|atras|falta|acidente|ocorrencia|ocorrência/i.test(t)
-          ? "atenção / ocorrência"
-          : "tudo ok"
-      };
+      const diesel = extrairNumeroFlexivel(t, ["diesel", "oleo diesel", "s10", "s500"]);
+      const oleoMineral = extrairNumeroFlexivel(t, ["oleo mineral", "mineral"]);
+      const arla = extrairNumeroFlexivel(t, ["arla", "arla 32", "oleo arla"]);
+      const outrosOleos = extrairNumeroFlexivel(t, ["outros oleos", "outro oleo", "lubrificante", "graxa"]);
+      const gasolina = extrairNumeroFlexivel(t, ["gasolina"]);
+      const fertilizantes = extrairNumeroFlexivel(
+        t,
+        ["fertilizante", "fertilizantes", "adubo", "adubos", "sementes", "semente", "insumo", "insumos"],
+        { converterTonelada: true }
+      );
+      const suplementos = extrairNumeroFlexivel(t, ["suplemento", "suplementos", "limpeza", "limpezas"]);
 
       if (!t) {
+        extra = {
+          diesel: 0, oleoMineral: 0, arla: 0, outrosOleos: 0, gasolina: 0,
+          fertilizantes: 0, suplementos: 0, manutencao: "tudo ok", ocorrencias: "tudo ok"
+        };
         atualizarPreview();
         return;
       }
 
+      // Local completo
+      const locMatch = t.match(
+        /\b(?:campo|fazenda|lavoura|talhao|talhão|escritorio|escritório|sede|cidade|obra|fabrica|fábrica|posto(?:\s+de\s+saude|\s+de\s+saúde)?)(?:\s+(?:norte|sul|leste|oeste|central|zona\s+[a-z0-9]+|regiao\s+[a-z0-9]+|região\s+[a-z0-9]+))?/i
+      );
+      let localNorm = localEl.value.trim();
+      if (locMatch && (forcarSobrescrita || !localNorm)) {
+        localNorm = locMatch[0].replace(/\s+/g, " ").trim().toUpperCase();
+        localEl.value = localNorm;
+      }
+
+      // Operador / Matrícula
       const mat = t.match(/matr[ií]cula\s*[:\-]?\s*(\d{3,6})/i)?.[1] || "";
       const nome =
         t.match(/(?:funcion[aá]rio|operador(?:a)?|motorista|sou\s+(?:o|a))\s+([A-Za-zÀ-ÿ]+)/i)?.[1]?.toUpperCase() || "";
@@ -259,29 +294,51 @@
         else if (areaCorp) operadorEl.value = areaCorp;
       }
 
-      const eq = t.match(
-        /\b(m[aá]quina\s+[A-Za-z0-9-]+|trator(?:\s+(?:de\s+)?[A-Za-z0-9]+)?|caminh[aã]o(?:\s+(?:ba[uú]|ca[çc]amba|[A-Za-z0-9]+))?|caminhonete|picap(?:e)?|pic\s*cap|pickup|fertilizadora|colheitadeira|pulverizador|retroescavadeira|pa\s*carregadeira|pá\s*carregadeira)\b/i
-      )?.[1];
+      // Equipamento e Categoria (com fallback inteligente para fertilizadora)
+      const eqMatch = t.match(
+        /\b(m[aá]quina\s+fertilizadora|fertilizadora|adubadeira|m[aá]quina\s+[A-Za-z0-9-]+|trator(?:\s+(?:de\s+)?[A-Za-z0-9]+)?|caminh[aã]o(?:\s+(?:ba[uú]|ca[çc]amba|[A-Za-z0-9]+))?|caminhonete|picap(?:e)?|pic\s*cap|pickup|colheitadeira|pulverizador|retroescavadeira|pa\s*carregadeira|pá\s*carregadeira)\b/i
+      );
+      const temFert = fertilizantes > 0 || /fertiliz|adub/i.test(base);
       const contextoAdm = /\b(escrit[oó]rio|rh|recursos\s+humanos|ger[eê]ncia|diretoria|sede|administrativ[oa])\b/i.test(t);
 
-      if (forcarSobrescrita || !equipamentoEl.value.trim()) {
-        if (eq) equipamentoEl.value = eq.replace(/\s+/g, " ").toUpperCase();
-        else if (contextoAdm) equipamentoEl.value = "ADMINISTRATIVO";
+      let equipNorm = "";
+      if (eqMatch) {
+        const rawEq = eqMatch[1].replace(/\s+/g, " ").toUpperCase();
+        equipNorm = rawEq === "FERTILIZADORA" || rawEq === "ADUBADEIRA" ? "MAQUINA FERTILIZADORA" : rawEq;
+      } else if (temFert) {
+        equipNorm = "MAQUINA FERTILIZADORA";
+      } else if (contextoAdm) {
+        equipNorm = "ADMINISTRATIVO";
+      }
+
+      if (equipNorm && (forcarSobrescrita || !equipamentoEl.value.trim())) {
+        equipamentoEl.value = equipNorm;
       }
 
       const placa = t.match(/\bplaca\s*[:\-]?\s*([A-Z0-9-]{7,8})\b/i)?.[1];
-      if (forcarSobrescrita || !categoriaEl.value.trim()) {
-        if (placa) categoriaEl.value = `PLACA ${placa.toUpperCase()}`;
-        else if (eq) categoriaEl.value = eq.replace(/\s+/g, " ").toUpperCase();
-        else if (contextoAdm) categoriaEl.value = "CORPORATIVO";
+      let catNorm = "";
+      if (placa) catNorm = `PLACA ${placa.toUpperCase()}`;
+      else if (/fertiliz|adub/i.test(base) || /fertiliz/i.test(equipNorm)) catNorm = "FERTILIZADORA";
+      else if (equipNorm) catNorm = equipNorm;
+      else if (contextoAdm) catNorm = "CORPORATIVO";
+
+      if (catNorm && (forcarSobrescrita || !categoriaEl.value.trim())) {
+        categoriaEl.value = catNorm;
       }
 
-      const locMatch = t.match(
-        /\b(?:campo|fazenda|lavoura|talhao|talhão|escritorio|escritório|sede|cidade|obra|fabrica|fábrica|posto(?:\s+de\s+saude|\s+de\s+saúde)?)(?:\s+(?:norte|sul|leste|oeste|central|zona\s+[a-z0-9]+|regiao\s+[a-z0-9]+|região\s+[a-z0-9]+))?/i
-      );
-      if (locMatch && (forcarSobrescrita || !localEl.value.trim())) {
-        localEl.value = locMatch[0].replace(/\s+/g, " ").trim().toUpperCase();
-      }
+      extra = {
+        diesel,
+        oleoMineral,
+        arla,
+        outrosOleos,
+        gasolina,
+        fertilizantes,
+        suplementos,
+        manutencao: montarOperacao(t, localNorm, temFert),
+        ocorrencias: /problema|quebr|falha|atras|falta|acidente|ocorrencia|ocorrência/i.test(t)
+          ? "atenção / ocorrência"
+          : "tudo ok"
+      };
 
       atualizarPreview();
     }
@@ -291,7 +348,7 @@
         `Prévia A:S → Resp: ${operadorEl.value || "-"} | Equip: ${equipamentoEl.value || "-"} | ` +
         `Cat: ${categoriaEl.value || "-"} | Local: ${localEl.value || "-"} | ` +
         `Diesel: ${extra.diesel}L | Mineral: ${extra.oleoMineral}L | ARLA: ${extra.arla}L | ` +
-        `Fert: ${extra.fertilizantes} | Ocorrências: ${extra.ocorrencias}`;
+        `Fert: ${extra.fertilizantes} | Op: ${extra.manutencao}`;
     }
 
     function mostrarStatus(msg, tipo) {
@@ -353,11 +410,9 @@
       btnEnviar.disabled = true;
       mostrarStatus("Enviando lançamento...", "ok");
 
-      const horaFinal = normalizarHora(horaEl.value);
-
       const payload = {
         data: dataEl.value,
-        hora: horaFinal,
+        hora: normalizarHora(horaEl.value),
         operador: operadorEl.value.trim(),
         equipamento: equipamentoEl.value.trim(),
         categoria: categoriaEl.value.trim(),

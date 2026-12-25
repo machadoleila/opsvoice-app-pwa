@@ -48,6 +48,34 @@ async function getAccessToken(email, privateKey) {
   return data.access_token;
 }
 
+async function gerarProximoId(sheetId, token, aba = "LANCAMENTOS") {
+  const colunaRange = encodeURIComponent(`${aba}!A2:A`);
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${colunaRange}`;
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!res.ok) {
+    return "OP0001";
+  }
+
+  const data = await res.json();
+  const linhas = Array.isArray(data.values) ? data.values : [];
+  let maiorNumero = 0;
+
+  for (const linha of linhas) {
+    const valor = String(linha?.[0] || "").trim();
+    const match = valor.match(/^OP\s*0*(\d+)$/i);
+    if (match) {
+      const numero = Number(match[1]);
+      if (numero > maiorNumero) maiorNumero = numero;
+    }
+  }
+
+  const proximo = String(maiorNumero + 1).padStart(4, "0");
+  return `OP${proximo}`;
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "Método não permitido" });
@@ -63,20 +91,27 @@ export default async function handler(req, res) {
     }
 
     const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
+    const agora = new Date();
+    const token = await getAccessToken(email, privateKey);
+
+    const aba = "LANCAMENTOS";
+    const idSequencial = body.id || (await gerarProximoId(sheetId, token, aba));
+
     const values = Array.isArray(body.values)
       ? body.values
       : [
-          body.data || new Date().toISOString(),
-          body.cliente || "",
+          idSequencial,
+          body.data || agora.toISOString().slice(0, 10),
+          body.hora || agora.toTimeString().slice(0, 8),
           body.operador || "",
           body.equipamento || "",
-          body.tipo || "",
-          body.valor || "",
-          body.observacao || "",
+          body.categoria || "",
+          body.descricao || "",
+          body.diesel || "",
         ];
 
-    const range = encodeURIComponent(body.range || "A:G");
-    const token = await getAccessToken(email, privateKey);
+    const sheetRange = body.range || `${aba}!A:H`;
+    const range = encodeURIComponent(sheetRange);
 
     const url = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}:append?valueInputOption=USER_ENTERED`;
     const sheetRes = await fetch(url, {
@@ -93,7 +128,7 @@ export default async function handler(req, res) {
       return res.status(sheetRes.status).json({ ok: false, error: result });
     }
 
-    return res.status(200).json({ ok: true, updates: result.updates });
+    return res.status(200).json({ ok: true, id: idSequencial, updates: result.updates });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }

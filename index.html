@@ -19,7 +19,7 @@
     }
     .card {
       width: 100%;
-      max-width: 640px;
+      max-width: 680px;
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 16px;
@@ -27,7 +27,7 @@
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
     }
     h1 { margin: 0 0 6px; font-size: 24px; }
-    p.sub { margin: 0 0 20px; color: #cbd5e1; font-size: 14px; }
+    p.sub { margin: 0 0 18px; color: #cbd5e1; font-size: 14px; }
     .grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -49,11 +49,17 @@
       color: #f8fafc;
       font-size: 14px;
     }
-    textarea { min-height: 110px; resize: vertical; }
-    .hint {
+    textarea { min-height: 112px; resize: vertical; }
+    .hint { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+    .preview {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #0b1220;
+      border: 1px dashed #475569;
       font-size: 12px;
-      color: #94a3b8;
-      margin-top: 4px;
+      color: #cbd5e1;
+      line-height: 1.45;
     }
     .actions {
       display: flex;
@@ -72,6 +78,7 @@
     .btn-primary { background: #2563eb; color: #fff; flex: 1; }
     .btn-voice { background: #0f766e; color: #fff; }
     .btn-secondary { background: #334155; color: #f8fafc; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     .status {
       margin-top: 14px;
       padding: 12px;
@@ -91,14 +98,14 @@
 <body>
   <main class="card">
     <h1>OpsVoice</h1>
-    <p class="sub">Fale ou escreva o relato que os campos são preenchidos automaticamente.</p>
+    <p class="sub">Fale ou escreva o relato. O sistema extrai os campos principais e envia para A:S.</p>
 
     <form id="formLancamento">
       <div class="grid">
         <div class="full">
           <label for="descricao">Descrição do relato (voz ou texto)</label>
-          <textarea id="descricao" name="descricao" placeholder="Ex: Sou o Robson matrícula 0647, estou com a picap placa B30T40, abasteci 62 litros de diesel..." required></textarea>
-          <div class="hint">Ao falar ou digitar, o app tenta puxar Operador, Equipamento, Categoria e Diesel sozinho.</div>
+          <textarea id="descricao" name="descricao" placeholder="Ex: Robson matrícula 0647, picap placa B30T40, campo, abasteci 62 litros de diesel, pneu ok..." required></textarea>
+          <div class="hint">Dica: fale nome/matrícula, equipamento/placa, local e litros/ocorrências.</div>
         </div>
         <div>
           <label for="data">Data</label>
@@ -110,17 +117,23 @@
         </div>
         <div>
           <label for="operador">Operador / Matrícula</label>
-          <input id="operador" name="operador" type="text" placeholder="Automático do relato (ou digite)" />
+          <input id="operador" name="operador" type="text" placeholder="Ex: ROBSON/0647" />
         </div>
         <div>
           <label for="equipamento">Equipamento</label>
-          <input id="equipamento" name="equipamento" type="text" placeholder="Automático do relato (ou digite)" />
+          <input id="equipamento" name="equipamento" type="text" placeholder="Ex: PICAP, TRATOR" />
         </div>
-        <div class="full">
+        <div>
           <label for="categoria">Categoria / Placa</label>
-          <input id="categoria" name="categoria" type="text" placeholder="Ex: TRATOR, CAMINHÃO, PLACA B30T40 (automático)" />
+          <input id="categoria" name="categoria" type="text" placeholder="Ex: PLACA B30T40" />
+        </div>
+        <div>
+          <label for="local">Operação / Local</label>
+          <input id="local" name="local" type="text" placeholder="Ex: campo, cidade, escritório" />
         </div>
       </div>
+
+      <div id="preview" class="preview">Prévia automática: aguardando relato.</div>
 
       <div class="actions">
         <button type="button" class="btn-voice" id="btnVoz">Falar relato</button>
@@ -135,77 +148,118 @@
   <script>
     const form = document.getElementById("formLancamento");
     const statusEl = document.getElementById("status");
+    const previewEl = document.getElementById("preview");
     const btnVoz = document.getElementById("btnVoz");
     const btnEnviar = document.getElementById("btnEnviar");
     const btnLimpar = document.getElementById("btnLimpar");
+
     const descricaoEl = document.getElementById("descricao");
+    const dataEl = document.getElementById("data");
+    const horaEl = document.getElementById("hora");
     const operadorEl = document.getElementById("operador");
     const equipamentoEl = document.getElementById("equipamento");
     const categoriaEl = document.getElementById("categoria");
+    const localEl = document.getElementById("local");
 
-    let dieselDetectado = "";
+    let extra = {
+      diesel: 0,
+      oleoMineral: 0,
+      arla: 0,
+      outrosOleos: 0,
+      gasolina: 0,
+      fertilizantes: 0,
+      suplementos: 0,
+      manutencao: "",
+      ocorrencias: "tudo ok"
+    };
 
-    function preencherDataHora() {
-      const agora = new Date();
-      document.getElementById("data").value = agora.toISOString().slice(0, 10);
-      document.getElementById("hora").value = agora.toTimeString().slice(0, 8);
+    function dataHoraLocal() {
+      const now = new Date();
+      const offsetMs = now.getTimezoneOffset() * 60000;
+      const local = new Date(now.getTime() - offsetMs);
+      dataEl.value = local.toISOString().slice(0, 10);
+      horaEl.value = local.toTimeString().slice(0, 8);
     }
 
-    function mostrarStatus(texto, tipo) {
-      statusEl.textContent = texto;
+    function pegarNumero(texto, regex) {
+      const m = texto.match(regex);
+      if (!m) return 0;
+      const n = Number(String(m[1]).replace(",", "."));
+      return Number.isNaN(n) ? 0 : n;
+    }
+
+    function extrairTudo(texto, forcarSobrescrita = false) {
+      const t = (texto || "").trim();
+      extra = {
+        diesel: pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?diesel/i),
+        oleoMineral: pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?[oó]leo\s*mineral/i),
+        arla: pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?arla/i),
+        outrosOleos: pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?outros?\s*[oó]leos?/i),
+        gasolina: pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?gasolina/i),
+        fertilizantes: pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:kg|sacos?|t)?\s*(?:de\s+)?fertilizantes?/i),
+        suplementos: pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:de\s+)?suplementos?/i),
+        manutencao: (t.match(/(?:manuten[cç][aã]o|revis[aã]o|troca\s+de\s+pneu|conserto)[^.,;]*/i)?.[0] || "").trim(),
+        ocorrencias: /problema|quebr|falha|atras|falta|acidente/i.test(t) ? "atenção / ocorrência" : "tudo ok"
+      };
+
+      if (!t) {
+        atualizarPreview();
+        return;
+      }
+
+      const mat = t.match(/matr[ií]cula\s*[:\-]?\s*(\d{3,6})/i)?.[1] || t.match(/\b(\d{4})\b/)?.[1] || "";
+      const nome = t.match(/(?:sou\s+(?:o|a)|operador(?:a)?|motorista)\s+([A-Za-zÀ-ÿ]+)/i)?.[1]?.toUpperCase() || "";
+      if (forcarSobrescrita || !operadorEl.value.trim()) {
+        if (nome && mat) operadorEl.value = `${nome}/${mat}`;
+        else if (mat) operadorEl.value = mat;
+        else if (nome) operadorEl.value = nome;
+      }
+
+      const eq = t.match(/\b(m[aá]quina\s+[A-Za-z0-9]+|picap|pic\s*cap|pickup|caminhonete|caminh[aã]o(?:\s+ba[uú])?|trator(?:\s+de\s+plantio)?|fertilizadora|colheitadeira|campo|escrit[oó]rio)\b/i)?.[1];
+      if (forcarSobrescrita || !equipamentoEl.value.trim()) {
+        if (eq) equipamentoEl.value = eq.replace(/\s+/g, " ").toUpperCase();
+      }
+
+      const placa = t.match(/\bplaca\s*[:\-]?\s*([A-Z0-9]{7})\b/i)?.[1];
+      if (forcarSobrescrita || !categoriaEl.value.trim()) {
+        if (placa) categoriaEl.value = `PLACA ${placa.toUpperCase()}`;
+        else if (eq) categoriaEl.value = eq.toUpperCase();
+      }
+
+      const loc = t.match(/\b(no\s+campo|na\s+fazenda|na\s+cidade|no\s+escrit[oó]rio|na\s+obra|f[aá]brica)\b/i)?.[1];
+      if (forcarSobrescrita || !localEl.value.trim()) {
+        if (loc) localEl.value = loc.replace(/^(no|na)\s+/i, "");
+      }
+
+      atualizarPreview();
+    }
+
+    function atualizarPreview() {
+      previewEl.textContent =
+        `Prévia A:S → Operador: ${operadorEl.value || "-"} | Equip: ${equipamentoEl.value || "-"} | ` +
+        `Cat: ${categoriaEl.value || "-"} | Local: ${localEl.value || "-"} | ` +
+        `Diesel: ${extra.diesel}L | Gasolina: ${extra.gasolina}L | Ocorrências: ${extra.ocorrencias}`;
+    }
+
+    function mostrarStatus(msg, tipo) {
+      statusEl.textContent = msg;
       statusEl.className = "status " + tipo;
     }
 
-    function extrairCamposDoRelato(texto) {
-      const t = (texto || "").trim();
-      if (!t) return;
+    dataHoraLocal();
+    atualizarPreview();
 
-      // Operador / Matrícula
-      const matMatch = t.match(/matr[ií]cula\s*[:\-]?\s*(\d{3,6})/i) || t.match(/\b(\d{4})\b/);
-      const nomeMatch = t.match(/(?:sou\s+o|sou\s+a|operador)\s+([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+)?)/i);
-      if (!operadorEl.value && (nomeMatch || matMatch)) {
-        const nome = nomeMatch ? nomeMatch[1].trim().toUpperCase() : "";
-        const mat = matMatch ? matMatch[1].trim() : "";
-        operadorEl.value = nome && mat ? `${nome}/${mat}` : (nome || mat);
-      }
-
-      // Equipamento
-      const eqMatch = t.match(/\b(m[aá]quina\s+[A-Za-z0-9]+|picap|pic\s*cap|pickup|caminhonete|caminh[aã]o(?:\s+ba[uú])?|trator(?:\s+de\s+plantio)?|fertilizadora|colheitadeira|campo|escrit[oó]rio)\b/i);
-      if (!equipamentoEl.value && eqMatch) {
-        equipamentoEl.value = eqMatch[1].replace(/\s+/g, " ").toUpperCase();
-      }
-
-      // Categoria / Placa
-      const placaMatch = t.match(/\bplaca\s*[:\-]?\s*([A-Z0-9]{7})\b/i);
-      if (!categoriaEl.value) {
-        if (placaMatch) {
-          categoriaEl.value = `PLACA ${placaMatch[1].toUpperCase()}`;
-        } else if (eqMatch) {
-          const eq = eqMatch[1].toUpperCase();
-          if (eq.includes("TRATOR")) categoriaEl.value = "TRATOR";
-          else if (eq.includes("CAMINHÃO") || eq.includes("CAMINHAO")) categoriaEl.value = "CAMINHÃO";
-          else if (eq.includes("CAMINHONETE")) categoriaEl.value = "CAMINHONETE";
-          else if (eq.includes("FERTILIZADORA")) categoriaEl.value = "FERTILIZADORA";
-        }
-      }
-
-      // Diesel (oculto, enviado para a coluna H)
-      const dieselMatch = t.match(/(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?diesel/i);
-      if (dieselMatch) {
-        dieselDetectado = dieselMatch[1].replace(",", ".");
-      }
-    }
-
-    preencherDataHora();
-
-    descricaoEl.addEventListener("input", () => {
-      extrairCamposDoRelato(descricaoEl.value);
+    [descricaoEl, operadorEl, equipamentoEl, categoriaEl, localEl].forEach((el) => {
+      el.addEventListener("input", () => {
+        if (el === descricaoEl) extrairTudo(descricaoEl.value, false);
+        else atualizarPreview();
+      });
     });
 
     btnLimpar.addEventListener("click", () => {
       form.reset();
-      dieselDetectado = "";
-      preencherDataHora();
+      dataHoraLocal();
+      extrairTudo("", true);
       statusEl.className = "status";
     });
 
@@ -222,13 +276,13 @@
 
       recognition.onresult = (event) => {
         const fala = event.results[0][0].transcript;
-        descricaoEl.value = descricaoEl.value ? descricaoEl.value + " " + fala : fala;
-        extrairCamposDoRelato(descricaoEl.value);
-        mostrarStatus("Texto capturado por voz! Confira os campos e clique em Enviar.", "ok");
+        descricaoEl.value = descricaoEl.value ? `${descricaoEl.value} ${fala}` : fala;
+        extrairTudo(descricaoEl.value, true);
+        mostrarStatus("Relato capturado por voz. Revise a prévia e clique em Enviar.", "ok");
       };
 
       recognition.onerror = () => {
-        mostrarStatus("Não foi possível capturar o áudio. Você pode digitar normalmente.", "err");
+        mostrarStatus("Não foi possível capturar o áudio. Digite o relato normalmente.", "err");
       };
     } else if (btnVoz) {
       btnVoz.disabled = true;
@@ -237,18 +291,27 @@
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      extrairCamposDoRelato(descricaoEl.value);
+      extrairTudo(descricaoEl.value, false);
       btnEnviar.disabled = true;
       mostrarStatus("Enviando lançamento...", "ok");
 
       const payload = {
-        data: document.getElementById("data").value,
-        hora: document.getElementById("hora").value,
+        data: dataEl.value,
+        hora: horaEl.value,
         operador: operadorEl.value.trim(),
         equipamento: equipamentoEl.value.trim(),
         categoria: categoriaEl.value.trim(),
-        diesel: dieselDetectado || "",
+        local: localEl.value.trim(),
         descricao: descricaoEl.value.trim(),
+        diesel: extra.diesel,
+        oleoMineral: extra.oleoMineral,
+        arla: extra.arla,
+        outrosOleos: extra.outrosOleos,
+        gasolina: extra.gasolina,
+        fertilizantes: extra.fertilizantes,
+        suplementos: extra.suplementos,
+        manutencao: extra.manutencao,
+        ocorrencias: extra.ocorrencias,
         origem: "pwa-form"
       };
 
@@ -259,18 +322,16 @@
           body: JSON.stringify(payload)
         });
         const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.error?.message || data.error || `Erro HTTP ${resp.status}`);
 
-        if (!resp.ok) {
-          throw new Error(data.error || data.message || ("Erro HTTP " + resp.status));
-        }
-
-        mostrarStatus(`Enviado com sucesso! ID: ${data.id || "salvo"}`, "ok");
+        mostrarStatus(`Gravado com sucesso! ID: ${data.id || "ok"}`, "ok");
         descricaoEl.value = "";
         operadorEl.value = "";
         equipamentoEl.value = "";
         categoriaEl.value = "";
-        dieselDetectado = "";
-        preencherDataHora();
+        localEl.value = "";
+        dataHoraLocal();
+        extrairTudo("", true);
       } catch (err) {
         mostrarStatus("Falha ao enviar: " + err.message, "err");
       } finally {

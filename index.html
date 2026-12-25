@@ -98,14 +98,14 @@
 <body>
   <main class="card">
     <h1>OpsVoice</h1>
-    <p class="sub">Fale ou escreva no seu estilo (campo, máquina, RH ou diretoria). O sistema organiza para A:S.</p>
+    <p class="sub">Fale ou escreva o relato no seu estilo (campo, máquina, RH ou diretoria). O sistema organiza para A:S.</p>
 
     <form id="formLancamento">
       <div class="grid">
         <div class="full">
           <label for="descricao">Descrição do relato (voz ou texto)</label>
-          <textarea id="descricao" name="descricao" placeholder="Ex: Robson 0647 na picap placa B30T40 no campo / ou RH alinhando admissão no escritório..." required></textarea>
-          <div class="hint">Mantém o relato integral na planilha e padroniza equipamento, categoria e local para o Dashboard.</div>
+          <textarea id="descricao" name="descricao" placeholder="Ex: Operador Marcos matrícula 1020, trator 97K9, campo oeste, 40 litros de óleo diesel, 15 litros de óleo mineral, 10 litros de arla, 2 toneladas de fertilizante..." required></textarea>
+          <div class="hint">Mantém o relato integral na planilha e extrai insumos, local e responsável para o Dashboard.</div>
         </div>
         <div>
           <label for="data">Data</label>
@@ -117,7 +117,7 @@
         </div>
         <div>
           <label for="operador">Operador / Matrícula / Setor</label>
-          <input id="operador" name="operador" type="text" placeholder="Ex: ROBSON/0647 ou RH" />
+          <input id="operador" name="operador" type="text" placeholder="Ex: MARCOS/1020 ou RH" />
         </div>
         <div>
           <label for="equipamento">Equipamento / Frente</label>
@@ -129,7 +129,7 @@
         </div>
         <div>
           <label for="local">Operação / Local</label>
-          <input id="local" name="local" type="text" placeholder="Ex: CAMPO ou ESCRITÓRIO" />
+          <input id="local" name="local" type="text" placeholder="Ex: CAMPO OESTE ou ESCRITÓRIO" />
         </div>
       </div>
 
@@ -161,6 +161,9 @@
     const categoriaEl = document.getElementById("categoria");
     const localEl = document.getElementById("local");
 
+    let horaEditadaManualmente = false;
+    let dataEditadaManualmente = false;
+
     let extra = {
       diesel: 0,
       oleoMineral: 0,
@@ -176,33 +179,66 @@
     function dataHoraLocal() {
       const now = new Date();
       const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-      dataEl.value = local.toISOString().slice(0, 10);
-      horaEl.value = local.toTimeString().slice(0, 8);
+      if (!dataEditadaManualmente) dataEl.value = local.toISOString().slice(0, 10);
+      if (!horaEditadaManualmente) horaEl.value = local.toTimeString().slice(0, 8);
     }
 
-    function pegarNumero(texto, regex) {
-      const m = texto.match(regex);
-      if (!m) return 0;
-      const n = Number(String(m[1]).replace(",", "."));
-      return Number.isNaN(n) ? 0 : n;
+    function normalizarHora(valor) {
+      const v = (valor || "").trim();
+      if (!v) return "";
+      if (/^\d{2}:\d{2}$/.test(v)) return `${v}:00`;
+      return v;
+    }
+
+    function extrairNumeroFlexivel(texto, palavrasChave) {
+      const base = (texto || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
+
+      for (const kw of palavrasChave) {
+        const kwLimpo = kw
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase();
+
+        const antes = new RegExp(
+          `(\\d+(?:[.,]\\d+)?)\\s*(?:l|litros?|ml|kg|sacos?|sc|t|toneladas?)?\\s*(?:de\\s+|da\\s+|do\\s+)?(?:oleo\\s+)?${kwLimpo}\\b`,
+          "i"
+        );
+        const mAntes = base.match(antes);
+        if (mAntes) return Number(mAntes[1].replace(",", "."));
+
+        const depois = new RegExp(
+          `\\b(?:oleo\\s+)?${kwLimpo}\\b\\s*(?:de\\s+|:|-)?\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:l|litros?|ml|kg|sacos?|sc|t|toneladas?)?`,
+          "i"
+        );
+        const mDepois = base.match(depois);
+        if (mDepois) return Number(mDepois[1].replace(",", "."));
+      }
+      return 0;
     }
 
     function extrairTudo(texto, forcarSobrescrita = false) {
       const t = (texto || "").trim();
 
       extra = {
-        diesel: /\bdiesel\b/i.test(t) ? pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?diesel/i) : 0,
-        oleoMineral: /(?:[oó]leo\s*mineral|mineral)/i.test(t) ? pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?[oó]leo\s*mineral/i) : 0,
-        arla: /\barla\b/i.test(t) ? pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?arla/i) : 0,
-        outrosOleos: /outros?\s*[oó]leos?/i.test(t) ? pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?outros?\s*[oó]leos?/i) : 0,
-        gasolina: /\bgasolina\b/i.test(t) ? pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?gasolina/i) : 0,
-        fertilizantes: /fertilizantes?/i.test(t) ? pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:kg|sacos?|t|toneladas?)?\s*(?:de\s+)?fertilizantes?/i) : 0,
-        suplementos: /suplementos?/i.test(t) ? pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:de\s+)?suplementos?/i) : 0,
+        diesel: extrairNumeroFlexivel(t, ["diesel", "oleo diesel", "s10", "s500"]),
+        oleoMineral: extrairNumeroFlexivel(t, ["oleo mineral", "mineral"]),
+        arla: extrairNumeroFlexivel(t, ["arla", "arla 32", "oleo arla"]),
+        outrosOleos: extrairNumeroFlexivel(t, ["outros oleos", "outro oleo", "lubrificante", "graxa"]),
+        gasolina: extrairNumeroFlexivel(t, ["gasolina"]),
+        fertilizantes: extrairNumeroFlexivel(t, [
+          "fertilizante", "fertilizantes", "adubo", "adubos", "sementes", "semente", "insumo", "insumos"
+        ]),
+        suplementos: extrairNumeroFlexivel(t, ["suplemento", "suplementos", "limpeza", "limpezas"]),
         manutencao: (
-          t.match(/(?:manuten[cç][aã]o|revis[aã]o|troca\s+de\s+pneu|conserto|abastecimento|admiss[aã]o|alinhamento|dire[cç][aã]o)[^.,;]*/i)?.[0] ||
+          t.match(/(?:manutencao|manutenção|revisao|revisão|troca\s+de\s+pneu|conserto|abastecimento|admissao|admissão|alinhamento|direcao|direção)[^.,;]*/i)?.[0] ||
           "registro via opsvoice"
         ).trim(),
-        ocorrencias: /problema|quebr|falha|atras|falta|acidente|ocorr[eê]ncia/i.test(t) ? "atenção / ocorrência" : "tudo ok"
+        ocorrencias: /problema|quebr|falha|atras|falta|acidente|ocorrencia|ocorrência/i.test(t)
+          ? "atenção / ocorrência"
+          : "tudo ok"
       };
 
       if (!t) {
@@ -210,21 +246,21 @@
         return;
       }
 
-      // 1. Responsável / Operador / Área corporativa
-      const mat = t.match(/matr[ií]cula\s*[:\-]?\s*(\d{3,6})/i)?.[1] || t.match(/\b(\d{4})\b/)?.[1] || "";
-      const nome = t.match(/(?:funcion[aá]rio|operador(?:a)?|motorista|sou\s+(?:o|a))\s+([A-Za-zÀ-ÿ]+)/i)?.[1]?.toUpperCase() || "";
-      const areaCorp = t.match(/\b(rh|recursos\s+humanos|ger[eê]ncia|diretoria|financeiro|compras|jur[ií]dico)\b/i)?.[1]?.toUpperCase() || "";
+      const mat = t.match(/matr[ií]cula\s*[:\-]?\s*(\d{3,6})/i)?.[1] || "";
+      const nome =
+        t.match(/(?:funcion[aá]rio|operador(?:a)?|motorista|sou\s+(?:o|a))\s+([A-Za-zÀ-ÿ]+)/i)?.[1]?.toUpperCase() || "";
+      const areaCorp =
+        t.match(/\b(rh|recursos\s+humanos|ger[eê]ncia|diretoria|financeiro|compras|jur[ií]dico)\b/i)?.[1]?.toUpperCase() || "";
 
       if (forcarSobrescrita || !operadorEl.value.trim()) {
         if (nome && mat) operadorEl.value = `${nome}/${mat}`;
-        else if (mat) operadorEl.value = mat;
         else if (nome) operadorEl.value = nome;
+        else if (mat) operadorEl.value = mat;
         else if (areaCorp) operadorEl.value = areaCorp;
       }
 
-      // 2. Equipamento (não apaga palavras, apenas separa máquina de contexto administrativo)
       const eq = t.match(
-        /\b(m[aá]quina\s+[A-Za-z0-9]+|picap|pic\s*cap|pickup|caminhonete|caminh[aã]o(?:\s+ba[uú])?|trator(?:\s+de\s+plantio)?|fertilizadora|colheitadeira)\b/i
+        /\b(m[aá]quina\s+[A-Za-z0-9-]+|trator(?:\s+(?:de\s+)?[A-Za-z0-9]+)?|caminh[aã]o(?:\s+(?:ba[uú]|ca[çc]amba|[A-Za-z0-9]+))?|caminhonete|picap(?:e)?|pic\s*cap|pickup|fertilizadora|colheitadeira|pulverizador|retroescavadeira|pa\s*carregadeira|pá\s*carregadeira)\b/i
       )?.[1];
       const contextoAdm = /\b(escrit[oó]rio|rh|recursos\s+humanos|ger[eê]ncia|diretoria|sede|administrativ[oa])\b/i.test(t);
 
@@ -233,26 +269,18 @@
         else if (contextoAdm) equipamentoEl.value = "ADMINISTRATIVO";
       }
 
-      // 3. Categoria / Placa
-      const placa = t.match(/\bplaca\s*[:\-]?\s*([A-Z0-9]{7})\b/i)?.[1];
+      const placa = t.match(/\bplaca\s*[:\-]?\s*([A-Z0-9-]{7,8})\b/i)?.[1];
       if (forcarSobrescrita || !categoriaEl.value.trim()) {
         if (placa) categoriaEl.value = `PLACA ${placa.toUpperCase()}`;
-        else if (eq) categoriaEl.value = eq.toUpperCase();
+        else if (eq) categoriaEl.value = eq.replace(/\s+/g, " ").toUpperCase();
         else if (contextoAdm) categoriaEl.value = "CORPORATIVO";
       }
 
-      // 4. Local / Operação (aceita gírias e termos formais)
-      let localNormalizado = "";
-      if (/\b(escrit[oó]rio|sede|administrativ[oa]|rh|diretoria|ger[eê]ncia)\b/i.test(t)) {
-        localNormalizado = "ESCRITÓRIO";
-      } else if (/\b(campo|lavoura|talh[aã]o|fazenda|frente\s+agr[ií]cola|opera[cç][aã]o\s+externa)\b/i.test(t)) {
-        localNormalizado = "CAMPO";
-      } else if (/\b(cidade|urbano|rota)\b/i.test(t)) {
-        localNormalizado = "CIDADE";
-      }
-
-      if (forcarSobrescrita || !localEl.value.trim()) {
-        if (localNormalizado) localEl.value = localNormalizado;
+      const locMatch = t.match(
+        /\b(?:campo|fazenda|lavoura|talhao|talhão|escritorio|escritório|sede|cidade|obra|fabrica|fábrica|posto(?:\s+de\s+saude|\s+de\s+saúde)?)(?:\s+(?:norte|sul|leste|oeste|central|zona\s+[a-z0-9]+|regiao\s+[a-z0-9]+|região\s+[a-z0-9]+))?/i
+      );
+      if (locMatch && (forcarSobrescrita || !localEl.value.trim())) {
+        localEl.value = locMatch[0].replace(/\s+/g, " ").trim().toUpperCase();
       }
 
       atualizarPreview();
@@ -260,9 +288,10 @@
 
     function atualizarPreview() {
       previewEl.textContent =
-        `Prévia A:S → Resp: ${operadorEl.value || "-"} | Equip/Frente: ${equipamentoEl.value || "-"} | ` +
+        `Prévia A:S → Resp: ${operadorEl.value || "-"} | Equip: ${equipamentoEl.value || "-"} | ` +
         `Cat: ${categoriaEl.value || "-"} | Local: ${localEl.value || "-"} | ` +
-        `Diesel: ${extra.diesel}L | Ocorrências: ${extra.ocorrencias}`;
+        `Diesel: ${extra.diesel}L | Mineral: ${extra.oleoMineral}L | ARLA: ${extra.arla}L | ` +
+        `Fert: ${extra.fertilizantes} | Ocorrências: ${extra.ocorrencias}`;
     }
 
     function mostrarStatus(msg, tipo) {
@@ -273,6 +302,9 @@
     dataHoraLocal();
     atualizarPreview();
 
+    dataEl.addEventListener("change", () => { dataEditadaManualmente = true; });
+    horaEl.addEventListener("change", () => { horaEditadaManualmente = true; });
+
     [descricaoEl, operadorEl, equipamentoEl, categoriaEl, localEl].forEach((el) => {
       el.addEventListener("input", () => {
         if (el === descricaoEl) extrairTudo(descricaoEl.value, false);
@@ -282,6 +314,8 @@
 
     btnLimpar.addEventListener("click", () => {
       form.reset();
+      dataEditadaManualmente = false;
+      horaEditadaManualmente = false;
       dataHoraLocal();
       extrairTudo("", true);
       statusEl.className = "status";
@@ -319,9 +353,11 @@
       btnEnviar.disabled = true;
       mostrarStatus("Enviando lançamento...", "ok");
 
+      const horaFinal = normalizarHora(horaEl.value);
+
       const payload = {
         data: dataEl.value,
-        hora: horaEl.value,
+        hora: horaFinal,
         operador: operadorEl.value.trim(),
         equipamento: equipamentoEl.value.trim(),
         categoria: categoriaEl.value.trim(),
@@ -354,6 +390,8 @@
         equipamentoEl.value = "";
         categoriaEl.value = "";
         localEl.value = "";
+        dataEditadaManualmente = false;
+        horaEditadaManualmente = false;
         dataHoraLocal();
         extrairTudo("", true);
       } catch (err) {

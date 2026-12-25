@@ -98,14 +98,14 @@
 <body>
   <main class="card">
     <h1>OpsVoice</h1>
-    <p class="sub">Fale ou escreva o relato. O sistema extrai os campos principais e envia para A:S.</p>
+    <p class="sub">Fale ou escreva no seu estilo (campo, máquina, RH ou diretoria). O sistema organiza para A:S.</p>
 
     <form id="formLancamento">
       <div class="grid">
         <div class="full">
           <label for="descricao">Descrição do relato (voz ou texto)</label>
-          <textarea id="descricao" name="descricao" placeholder="Ex: Robson matrícula 0647, picap placa B30T40, campo, abasteci 62 litros de diesel, pneu ok..." required></textarea>
-          <div class="hint">Dica: fale nome/matrícula, equipamento/placa, local e litros/ocorrências.</div>
+          <textarea id="descricao" name="descricao" placeholder="Ex: Robson 0647 na picap placa B30T40 no campo / ou RH alinhando admissão no escritório..." required></textarea>
+          <div class="hint">Mantém o relato integral na planilha e padroniza equipamento, categoria e local para o Dashboard.</div>
         </div>
         <div>
           <label for="data">Data</label>
@@ -116,20 +116,20 @@
           <input id="hora" name="hora" type="time" step="1" required />
         </div>
         <div>
-          <label for="operador">Operador / Matrícula</label>
-          <input id="operador" name="operador" type="text" placeholder="Ex: ROBSON/0647" />
+          <label for="operador">Operador / Matrícula / Setor</label>
+          <input id="operador" name="operador" type="text" placeholder="Ex: ROBSON/0647 ou RH" />
         </div>
         <div>
-          <label for="equipamento">Equipamento</label>
-          <input id="equipamento" name="equipamento" type="text" placeholder="Ex: PICAP, TRATOR" />
+          <label for="equipamento">Equipamento / Frente</label>
+          <input id="equipamento" name="equipamento" type="text" placeholder="Ex: MAQUINA 97K9 ou ADMINISTRATIVO" />
         </div>
         <div>
           <label for="categoria">Categoria / Placa</label>
-          <input id="categoria" name="categoria" type="text" placeholder="Ex: PLACA B30T40" />
+          <input id="categoria" name="categoria" type="text" placeholder="Ex: PLACA B30T40 ou CORPORATIVO" />
         </div>
         <div>
           <label for="local">Operação / Local</label>
-          <input id="local" name="local" type="text" placeholder="Ex: campo, cidade, escritório" />
+          <input id="local" name="local" type="text" placeholder="Ex: CAMPO ou ESCRITÓRIO" />
         </div>
       </div>
 
@@ -169,14 +169,13 @@
       gasolina: 0,
       fertilizantes: 0,
       suplementos: 0,
-      manutencao: "",
+      manutencao: "registro via opsvoice",
       ocorrencias: "tudo ok"
     };
 
     function dataHoraLocal() {
       const now = new Date();
-      const offsetMs = now.getTimezoneOffset() * 60000;
-      const local = new Date(now.getTime() - offsetMs);
+      const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
       dataEl.value = local.toISOString().slice(0, 10);
       horaEl.value = local.toTimeString().slice(0, 8);
     }
@@ -190,16 +189,20 @@
 
     function extrairTudo(texto, forcarSobrescrita = false) {
       const t = (texto || "").trim();
+
       extra = {
-        diesel: pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?diesel/i),
-        oleoMineral: pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?[oó]leo\s*mineral/i),
-        arla: pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?arla/i),
-        outrosOleos: pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?outros?\s*[oó]leos?/i),
-        gasolina: pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?gasolina/i),
-        fertilizantes: pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:kg|sacos?|t)?\s*(?:de\s+)?fertilizantes?/i),
-        suplementos: pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:de\s+)?suplementos?/i),
-        manutencao: (t.match(/(?:manuten[cç][aã]o|revis[aã]o|troca\s+de\s+pneu|conserto)[^.,;]*/i)?.[0] || "").trim(),
-        ocorrencias: /problema|quebr|falha|atras|falta|acidente/i.test(t) ? "atenção / ocorrência" : "tudo ok"
+        diesel: /\bdiesel\b/i.test(t) ? pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?diesel/i) : 0,
+        oleoMineral: /(?:[oó]leo\s*mineral|mineral)/i.test(t) ? pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?[oó]leo\s*mineral/i) : 0,
+        arla: /\barla\b/i.test(t) ? pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?arla/i) : 0,
+        outrosOleos: /outros?\s*[oó]leos?/i.test(t) ? pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?outros?\s*[oó]leos?/i) : 0,
+        gasolina: /\bgasolina\b/i.test(t) ? pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:l|litros?)?\s*(?:de\s+)?gasolina/i) : 0,
+        fertilizantes: /fertilizantes?/i.test(t) ? pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:kg|sacos?|t|toneladas?)?\s*(?:de\s+)?fertilizantes?/i) : 0,
+        suplementos: /suplementos?/i.test(t) ? pegarNumero(t, /(\d+(?:[.,]\d+)?)\s*(?:de\s+)?suplementos?/i) : 0,
+        manutencao: (
+          t.match(/(?:manuten[cç][aã]o|revis[aã]o|troca\s+de\s+pneu|conserto|abastecimento|admiss[aã]o|alinhamento|dire[cç][aã]o)[^.,;]*/i)?.[0] ||
+          "registro via opsvoice"
+        ).trim(),
+        ocorrencias: /problema|quebr|falha|atras|falta|acidente|ocorr[eê]ncia/i.test(t) ? "atenção / ocorrência" : "tudo ok"
       };
 
       if (!t) {
@@ -207,28 +210,49 @@
         return;
       }
 
+      // 1. Responsável / Operador / Área corporativa
       const mat = t.match(/matr[ií]cula\s*[:\-]?\s*(\d{3,6})/i)?.[1] || t.match(/\b(\d{4})\b/)?.[1] || "";
-      const nome = t.match(/(?:sou\s+(?:o|a)|operador(?:a)?|motorista)\s+([A-Za-zÀ-ÿ]+)/i)?.[1]?.toUpperCase() || "";
+      const nome = t.match(/(?:funcion[aá]rio|operador(?:a)?|motorista|sou\s+(?:o|a))\s+([A-Za-zÀ-ÿ]+)/i)?.[1]?.toUpperCase() || "";
+      const areaCorp = t.match(/\b(rh|recursos\s+humanos|ger[eê]ncia|diretoria|financeiro|compras|jur[ií]dico)\b/i)?.[1]?.toUpperCase() || "";
+
       if (forcarSobrescrita || !operadorEl.value.trim()) {
         if (nome && mat) operadorEl.value = `${nome}/${mat}`;
         else if (mat) operadorEl.value = mat;
         else if (nome) operadorEl.value = nome;
+        else if (areaCorp) operadorEl.value = areaCorp;
       }
 
-      const eq = t.match(/\b(m[aá]quina\s+[A-Za-z0-9]+|picap|pic\s*cap|pickup|caminhonete|caminh[aã]o(?:\s+ba[uú])?|trator(?:\s+de\s+plantio)?|fertilizadora|colheitadeira|campo|escrit[oó]rio)\b/i)?.[1];
+      // 2. Equipamento (não apaga palavras, apenas separa máquina de contexto administrativo)
+      const eq = t.match(
+        /\b(m[aá]quina\s+[A-Za-z0-9]+|picap|pic\s*cap|pickup|caminhonete|caminh[aã]o(?:\s+ba[uú])?|trator(?:\s+de\s+plantio)?|fertilizadora|colheitadeira)\b/i
+      )?.[1];
+      const contextoAdm = /\b(escrit[oó]rio|rh|recursos\s+humanos|ger[eê]ncia|diretoria|sede|administrativ[oa])\b/i.test(t);
+
       if (forcarSobrescrita || !equipamentoEl.value.trim()) {
         if (eq) equipamentoEl.value = eq.replace(/\s+/g, " ").toUpperCase();
+        else if (contextoAdm) equipamentoEl.value = "ADMINISTRATIVO";
       }
 
+      // 3. Categoria / Placa
       const placa = t.match(/\bplaca\s*[:\-]?\s*([A-Z0-9]{7})\b/i)?.[1];
       if (forcarSobrescrita || !categoriaEl.value.trim()) {
         if (placa) categoriaEl.value = `PLACA ${placa.toUpperCase()}`;
         else if (eq) categoriaEl.value = eq.toUpperCase();
+        else if (contextoAdm) categoriaEl.value = "CORPORATIVO";
       }
 
-      const loc = t.match(/\b(no\s+campo|na\s+fazenda|na\s+cidade|no\s+escrit[oó]rio|na\s+obra|f[aá]brica)\b/i)?.[1];
+      // 4. Local / Operação (aceita gírias e termos formais)
+      let localNormalizado = "";
+      if (/\b(escrit[oó]rio|sede|administrativ[oa]|rh|diretoria|ger[eê]ncia)\b/i.test(t)) {
+        localNormalizado = "ESCRITÓRIO";
+      } else if (/\b(campo|lavoura|talh[aã]o|fazenda|frente\s+agr[ií]cola|opera[cç][aã]o\s+externa)\b/i.test(t)) {
+        localNormalizado = "CAMPO";
+      } else if (/\b(cidade|urbano|rota)\b/i.test(t)) {
+        localNormalizado = "CIDADE";
+      }
+
       if (forcarSobrescrita || !localEl.value.trim()) {
-        if (loc) localEl.value = loc.replace(/^(no|na)\s+/i, "");
+        if (localNormalizado) localEl.value = localNormalizado;
       }
 
       atualizarPreview();
@@ -236,9 +260,9 @@
 
     function atualizarPreview() {
       previewEl.textContent =
-        `Prévia A:S → Operador: ${operadorEl.value || "-"} | Equip: ${equipamentoEl.value || "-"} | ` +
+        `Prévia A:S → Resp: ${operadorEl.value || "-"} | Equip/Frente: ${equipamentoEl.value || "-"} | ` +
         `Cat: ${categoriaEl.value || "-"} | Local: ${localEl.value || "-"} | ` +
-        `Diesel: ${extra.diesel}L | Gasolina: ${extra.gasolina}L | Ocorrências: ${extra.ocorrencias}`;
+        `Diesel: ${extra.diesel}L | Ocorrências: ${extra.ocorrencias}`;
     }
 
     function mostrarStatus(msg, tipo) {
@@ -278,11 +302,11 @@
         const fala = event.results[0][0].transcript;
         descricaoEl.value = descricaoEl.value ? `${descricaoEl.value} ${fala}` : fala;
         extrairTudo(descricaoEl.value, true);
-        mostrarStatus("Relato capturado por voz. Revise a prévia e clique em Enviar.", "ok");
+        mostrarStatus("Relato capturado por voz. Revise e clique em Enviar.", "ok");
       };
 
       recognition.onerror = () => {
-        mostrarStatus("Não foi possível capturar o áudio. Digite o relato normalmente.", "err");
+        mostrarStatus("Não foi possível capturar o áudio. Digite normalmente.", "err");
       };
     } else if (btnVoz) {
       btnVoz.disabled = true;

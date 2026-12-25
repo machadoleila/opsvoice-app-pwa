@@ -55,9 +55,7 @@ async function gerarProximoId(sheetId, token, aba = "LANCAMENTOS") {
     headers: { Authorization: `Bearer ${token}` },
   });
 
-  if (!res.ok) {
-    return "OP0001";
-  }
+  if (!res.ok) return "OP0001";
 
   const data = await res.json();
   const linhas = Array.isArray(data.values) ? data.values : [];
@@ -72,8 +70,21 @@ async function gerarProximoId(sheetId, token, aba = "LANCAMENTOS") {
     }
   }
 
-  const proximo = String(maiorNumero + 1).padStart(4, "0");
-  return `OP${proximo}`;
+  return `OP${String(maiorNumero + 1).padStart(4, "0")}`;
+}
+
+function descobrirTurno(horaStr) {
+  const h = parseInt(String(horaStr || "").split(":")[0], 10);
+  if (Number.isNaN(h)) return "";
+  if (h >= 6 && h < 12) return "Manhã";
+  if (h >= 12 && h < 18) return "Tarde";
+  return "Noite";
+}
+
+function numeroOuZero(valor) {
+  if (valor === undefined || valor === null || String(valor).trim() === "") return 0;
+  const n = Number(String(valor).replace(",", "."));
+  return Number.isNaN(n) ? 0 : n;
 }
 
 export default async function handler(req, res) {
@@ -96,21 +107,35 @@ export default async function handler(req, res) {
 
     const aba = "LANCAMENTOS";
     const idSequencial = body.id || (await gerarProximoId(sheetId, token, aba));
+    const dataStr = body.data || agora.toISOString().slice(0, 10);
+    const horaStr = body.hora || agora.toTimeString().slice(0, 8);
+    const turno = body.turno || descobrirTurno(horaStr);
 
     const values = Array.isArray(body.values)
       ? body.values
       : [
-          idSequencial,
-          body.data || agora.toISOString().slice(0, 10),
-          body.hora || agora.toTimeString().slice(0, 8),
-          body.operador || "",
-          body.equipamento || "",
-          body.categoria || "",
-          body.descricao || "",
-          body.diesel || "",
+          idSequencial,                        // A: ID
+          dataStr,                             // B: DATA
+          horaStr,                             // C: HORA
+          body.operador || "",                 // D: OPERADOR/MATRICULA
+          body.equipamento || "",              // E: EQUIPAMENTO
+          body.categoria || "",                // F: CATEGORIA
+          body.descricao || "",                // G: DESCRIÇÃO DO RELATO
+          numeroOuZero(body.diesel),           // H: DIESEL (LITROS)
+          numeroOuZero(body.oleoMineral),      // I: OLEO MINERAL (LITROS)
+          numeroOuZero(body.arla),             // J: ARLA
+          numeroOuZero(body.outrosOleos),      // K: OUTROS OLEOS/ESPECIFICOS(LITROS)
+          numeroOuZero(body.gasolina),         // L: GASOLINA
+          numeroOuZero(body.fertilizantes),    // M: FERTILIZANTES/SEMENTES(INSUMOS)
+          numeroOuZero(body.suplementos),      // N: SUPLEMENTOS/LIMPZAS(DESPESAS GERAIS
+          body.local || "",                    // O: OPERAÇÃO/LOCAL
+          body.status || "em operação",        // P: STATUS
+          turno,                               // Q: TURNO
+          body.manutencao || "",               // R: TIPO DE MANUTENÇÃO/OPERAÇÃO
+          body.ocorrencias || "tudo ok",       // S: STATUS DE PESSOAL/OCORRENCIAS
         ];
 
-    const sheetRange = body.range || `${aba}!A:H`;
+    const sheetRange = body.range || `${aba}!A:S`;
     const range = encodeURIComponent(sheetRange);
 
     const url = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}:append?valueInputOption=USER_ENTERED`;

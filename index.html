@@ -100,14 +100,14 @@
 <body>
   <main class="card">
     <h1>OpsVoice</h1>
-    <p class="sub">Fale ou escreva fora de ordem (peão, RH, gerência ou diretoria). Revise e envie para A:S.</p>
+    <p class="sub">Fale ou escreva fora de ordem (campo, máquina, RH, gerência ou diretoria). Revise e envie para A:S.</p>
 
     <form id="formLancamento">
       <div class="grid">
         <div class="full">
           <label for="descricao">Descrição do relato (voz ou texto)</label>
-          <textarea id="descricao" name="descricao" placeholder="Ex: Funcionária Claudineia, minha matrícula é 8079, horário 13:21, trator de plantio no campo oeste, 2 toneladas de fertilizante..." required></textarea>
-          <div class="hint">Não precisa seguir ordem fixa. Se algum campo ficar duvidoso, ajuste direto nos campos abaixo antes de enviar.</div>
+          <textarea id="descricao" name="descricao" placeholder="Ex: Funcionária Claudineia, minha matrícula é 8079, horário 10:06, trator de plantio no campo norte, 200 l de óleo arla, 129 litros de diesel e quatro toneladas de grão de milho..." required></textarea>
+          <div class="hint">Não precisa seguir ordem fixa. Tolera erros comuns de ditado no celular (palavras repetidas, números por extenso, toneladas e grãos).</div>
         </div>
         <div>
           <label for="data">Data</label>
@@ -131,7 +131,7 @@
         </div>
         <div>
           <label for="local">Operação / Local</label>
-          <input id="local" name="local" type="text" placeholder="Ex: CAMPO OESTE ou ESCRITÓRIO" />
+          <input id="local" name="local" type="text" placeholder="Ex: CAMPO NORTE ou ESCRITÓRIO" />
         </div>
       </div>
 
@@ -203,6 +203,8 @@
         .replace(/\btonelas?\b/g, "toneladas")
         .replace(/\bmatr[ií]cula\b/g, "matricula")
         .replace(/\bhor[aá]rio\b/g, "horario")
+        .replace(/\babasteci\s+abastecid[oa]s?\b/g, "abasteci")
+        .replace(/\b(\w+)\s+\1\b/g, "$1")
         .replace(/\b(uma|um)\b/g, "1")
         .replace(/\b(duas|dois)\b/g, "2")
         .replace(/\b(tres|três)\b/g, "3")
@@ -213,6 +215,9 @@
         .replace(/\b(oito)\b/g, "8")
         .replace(/\b(nove)\b/g, "9")
         .replace(/\b(dez)\b/g, "10")
+        .replace(/\b(doze)\b/g, "12")
+        .replace(/\b(quinze)\b/g, "15")
+        .replace(/\b(vinte)\b/g, "20")
         .replace(/\b(\d{1,3})\.(\d{3})\b/g, "$1$2");
     }
 
@@ -253,12 +258,10 @@
     }
 
     function extrairHoraIndependente(base) {
-      // 1) Formato 13:21 ou 13:21:00 (evita confundir com data)
       const hm = base.match(/\b([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\b/);
       if (hm) {
         return `${hm[1].padStart(2, "0")}:${hm[2]}:${(hm[3] || "00").padStart(2, "0")}`;
       }
-      // 2) Formato "horario 13 21", "as 13h30", "13 horas e 20"
       const hTexto = base.match(/(?:horario|as|hora)\s*(?:de\s*)?([01]?\d|2[0-3])(?:\s*h\s*|\s*horas?\s*(?:e\s*)?|\s+)([0-5]\d)\b/);
       if (hTexto) {
         return `${hTexto[1].padStart(2, "0")}:${hTexto[2]}:00`;
@@ -375,7 +378,11 @@
       const gasolina = extrairNumeroFlexivel(t, ["gasolina"]);
       const fertilizantes = extrairNumeroFlexivel(
         t,
-        ["fertilizante", "fertilizantes", "adubo", "adubos", "sementes", "semente", "insumo", "insumos"],
+        [
+          "fertilizante", "fertilizantes", "adubo", "adubos",
+          "sementes", "semente", "insumo", "insumos",
+          "grao de milho", "graos de milho", "grao", "graos", "milho", "soja"
+        ],
         { converterTonelada: true }
       );
       const suplementos = extrairNumeroFlexivel(t, ["suplemento", "suplementos", "limpeza", "limpezas"]);
@@ -430,7 +437,7 @@
         `Prévia A:S → Resp: ${operadorEl.value || "-"} | Equip: ${equipamentoEl.value || "-"} | ` +
         `Cat: ${categoriaEl.value || "-"} | Local: ${localEl.value || "-"} | ` +
         `Diesel: ${extra.diesel}L | Mineral: ${extra.oleoMineral}L | ARLA: ${extra.arla}L | ` +
-        `Fert: ${extra.fertilizantes} | Hora: ${horaEl.value || "-"}`;
+        `Fert/Grãos: ${extra.fertilizantes} | Hora: ${horaEl.value || "-"}`;
     }
 
     function mostrarStatus(msg, tipo) {

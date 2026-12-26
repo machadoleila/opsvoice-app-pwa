@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
   <title>OpsVoice — Lançamentos</title>
   <style>
     * { box-sizing: border-box; }
@@ -19,7 +21,7 @@
     }
     .card {
       width: 100%;
-      max-width: 680px;
+      max-width: 720px;
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 16px;
@@ -59,7 +61,7 @@
       border: 1px dashed #475569;
       font-size: 12px;
       color: #cbd5e1;
-      line-height: 1.45;
+      line-height: 1.5;
     }
     .actions {
       display: flex;
@@ -98,14 +100,14 @@
 <body>
   <main class="card">
     <h1>OpsVoice</h1>
-    <p class="sub">Fale ou escreva o relato no seu estilo. O sistema organiza e envia para A:S.</p>
+    <p class="sub">Fale ou escreva fora de ordem (peão, RH, gerência ou diretoria). Revise e envie para A:S.</p>
 
     <form id="formLancamento">
       <div class="grid">
         <div class="full">
           <label for="descricao">Descrição do relato (voz ou texto)</label>
-          <textarea id="descricao" name="descricao" placeholder="Ex: Leandro 1719, fertilizadora no campo leste, 50L diesel, 20L óleo mineral, 10L arla, 2 toneladas de fertilizante..." required></textarea>
-          <div class="hint">Mantém o relato integral na planilha e extrai equipamento, categoria, insumos, local e operação.</div>
+          <textarea id="descricao" name="descricao" placeholder="Ex: Funcionária Claudineia, minha matrícula é 8079, horário 13:21, trator de plantio no campo oeste, 2 toneladas de fertilizante..." required></textarea>
+          <div class="hint">Não precisa seguir ordem fixa. Se algum campo ficar duvidoso, ajuste direto nos campos abaixo antes de enviar.</div>
         </div>
         <div>
           <label for="data">Data</label>
@@ -117,19 +119,19 @@
         </div>
         <div>
           <label for="operador">Operador / Matrícula / Setor</label>
-          <input id="operador" name="operador" type="text" placeholder="Ex: LEANDRO/1719 ou RH" />
+          <input id="operador" name="operador" type="text" placeholder="Ex: CLAUDINEIA/8079" />
         </div>
         <div>
           <label for="equipamento">Equipamento / Frente</label>
-          <input id="equipamento" name="equipamento" type="text" placeholder="Ex: MAQUINA FERTILIZADORA" />
+          <input id="equipamento" name="equipamento" type="text" placeholder="Ex: TRATOR DE PLANTIO ou ADMINISTRATIVO" />
         </div>
         <div>
           <label for="categoria">Categoria / Placa</label>
-          <input id="categoria" name="categoria" type="text" placeholder="Ex: FERTILIZADORA" />
+          <input id="categoria" name="categoria" type="text" placeholder="Ex: TRATOR ou FERTILIZADORA" />
         </div>
         <div>
           <label for="local">Operação / Local</label>
-          <input id="local" name="local" type="text" placeholder="Ex: CAMPO LESTE" />
+          <input id="local" name="local" type="text" placeholder="Ex: CAMPO OESTE ou ESCRITÓRIO" />
         </div>
       </div>
 
@@ -194,8 +196,13 @@
       return (str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     }
 
-    function normalizarTextoComNumeros(str) {
+    function corrigirErrosVoz(str) {
       return removerAcentos(str)
+        .replace(/\bfetil\w*\b/g, "fertilizadora")
+        .replace(/\bfertilizan\w*\b/g, "fertilizante")
+        .replace(/\btonelas?\b/g, "toneladas")
+        .replace(/\bmatr[ií]cula\b/g, "matricula")
+        .replace(/\bhor[aá]rio\b/g, "horario")
         .replace(/\b(uma|um)\b/g, "1")
         .replace(/\b(duas|dois)\b/g, "2")
         .replace(/\b(tres|três)\b/g, "3")
@@ -206,15 +213,12 @@
         .replace(/\b(oito)\b/g, "8")
         .replace(/\b(nove)\b/g, "9")
         .replace(/\b(dez)\b/g, "10")
-        .replace(/\b(doze)\b/g, "12")
-        .replace(/\b(quinze)\b/g, "15")
-        .replace(/\b(vinte)\b/g, "20")
         .replace(/\b(\d{1,3})\.(\d{3})\b/g, "$1$2");
     }
 
     function extrairNumeroFlexivel(texto, palavrasChave, opcoes = {}) {
-      const base = normalizarTextoComNumeros(texto);
-      const unidades = "l|litros?|ml|kg|kilos?|quilos?|sacos?|sc|t|ton|toneladas?";
+      const base = corrigirErrosVoz(texto);
+      const unidades = "l|litros?|ml|kg|kilos?|quilos?|sacos?|sc|t|ton|tonelas|toneladas";
 
       for (const kw of palavrasChave) {
         const kwLimpo = removerAcentos(kw);
@@ -248,10 +252,95 @@
       return 0;
     }
 
+    function extrairHoraIndependente(base) {
+      // 1) Formato 13:21 ou 13:21:00 (evita confundir com data)
+      const hm = base.match(/\b([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\b/);
+      if (hm) {
+        return `${hm[1].padStart(2, "0")}:${hm[2]}:${(hm[3] || "00").padStart(2, "0")}`;
+      }
+      // 2) Formato "horario 13 21", "as 13h30", "13 horas e 20"
+      const hTexto = base.match(/(?:horario|as|hora)\s*(?:de\s*)?([01]?\d|2[0-3])(?:\s*h\s*|\s*horas?\s*(?:e\s*)?|\s+)([0-5]\d)\b/);
+      if (hTexto) {
+        return `${hTexto[1].padStart(2, "0")}:${hTexto[2]}:00`;
+      }
+      return "";
+    }
+
+    function extrairResponsavel(base) {
+      const stopwords = new Set(["MINHA", "MEU", "MATRICULA", "E", "EH", "HORARIO", "DE", "DO", "DA", "NO", "NA", "COM"]);
+
+      const mat =
+        base.match(/matr[ií]cula\s*(?:e|eh|:|-|\s)*(\d{3,6})\b/i)?.[1] ||
+        base.match(/\b(\d{4})\b(?!\s*(?:l|litros?|kg|ton|toneladas?))/i)?.[1] ||
+        "";
+
+      const nomeMatch =
+        base.match(/(?:funcionari[oa]|operador(?:a)?|motorista|colaborador(?:a)?|sou\s+(?:o|a))\s+([a-z]{2,})/i)?.[1] ||
+        base.match(/^([a-z]{2,})\s+(?:matr|com\s+a|no\s+campo|no\s+escritorio)/i)?.[1] ||
+        "";
+
+      const nome = nomeMatch && !stopwords.has(nomeMatch.toUpperCase()) ? nomeMatch.toUpperCase() : "";
+      const areaCorp =
+        base.match(/\b(rh|recursos\s+humanos|gerencia|diretoria|financeiro|compras|juridico)\b/i)?.[1]?.toUpperCase() || "";
+
+      if (nome && mat) return `${nome}/${mat}`;
+      if (nome) return nome;
+      if (mat) return mat;
+      if (areaCorp) return areaCorp;
+      return "";
+    }
+
+    function extrairEquipamentoECategoria(base, temFert) {
+      const contextoAdm = /\b(escritorio|rh|recursos\s+humanos|gerencia|diretoria|sede|administrativ[oa])\b/i.test(base);
+      const placa = base.match(/\bplaca\s*[:\-]?\s*([a-z0-9-]{7,8})\b/i)?.[1]?.toUpperCase() || "";
+
+      let equip = "";
+      let cat = "";
+
+      if (/\btrator(?:\s+de\s+plantio)?\b/i.test(base)) {
+        equip = /\btrator\s+de\s+plantio\b/i.test(base) ? "TRATOR DE PLANTIO" : "TRATOR";
+        cat = "TRATOR";
+      } else if (/\b(maquina\s+fertilizadora|fertilizadora|adubadeira)\b/i.test(base) || temFert) {
+        equip = "MAQUINA FERTILIZADORA";
+        cat = "FERTILIZADORA";
+      } else if (/\bcaminhao(?:\s+bau|\s+cacamba)?\b/i.test(base)) {
+        equip = /\bcaminhao\s+bau\b/i.test(base) ? "CAMINHAO BAU" : "CAMINHAO";
+        cat = "CAMINHAO";
+      } else if (/\b(caminhonete|picap(?:e)?|pic\s*cap|pickup)\b/i.test(base)) {
+        equip = "CAMINHONETE";
+        cat = "CAMINHONETE";
+      } else if (/\b(colheitadeira|pulverizador|retroescavadeira|pa\s*carregadeira)\b/i.test(base)) {
+        const m = base.match(/\b(colheitadeira|pulverizador|retroescavadeira|pa\s*carregadeira)\b/i)[1];
+        equip = m.toUpperCase();
+        cat = m.toUpperCase();
+      } else {
+        const codMaq = base.match(/\bmaquina\s+([a-z0-9-]+)\b/i)?.[1];
+        if (codMaq) {
+          equip = `MAQUINA ${codMaq.toUpperCase()}`;
+          cat = "MAQUINA";
+        } else if (contextoAdm) {
+          equip = "ADMINISTRATIVO";
+          cat = "CORPORATIVO";
+        }
+      }
+
+      if (placa) cat = `PLACA ${placa}`;
+      return { equip, cat, contextoAdm };
+    }
+
+    function extrairLocal(base, contextoAdm) {
+      const locMatch = base.match(
+        /\b(?:campo|fazenda|lavoura|talhao|escritorio|sede|cidade|obra|fabrica|posto(?:\s+de\s+saude)?)(?:\s+(?:norte|sul|leste|oeste|central|zona\s+[a-z0-9]+|regiao\s+[a-z0-9]+))?/i
+      );
+      if (locMatch) return locMatch[0].replace(/\s+/g, " ").trim().toUpperCase();
+      if (contextoAdm) return "ESCRITÓRIO";
+      return "";
+    }
+
     function montarOperacao(texto, localNorm, temFert) {
-      const base = removerAcentos(texto);
+      const base = corrigirErrosVoz(texto);
       const manutMatch = texto.match(
-        /(?:manutencao|manutenção|revisao|revisão|troca\s+de\s+pneu|conserto|abastecimento|admissao|admissão|alinhamento|direcao|direção)[^.,;]*/i
+        /(?:manutencao|manutenção|revisao|revisão|troca\s+de\s+pneu|conserto|abastecimento|admissao|admissão|alinhamento|direcao|direção|cotacao|cotação)[^.,;]*/i
       );
       if (manutMatch) return manutMatch[0].trim();
 
@@ -266,7 +355,18 @@
 
     function extrairTudo(texto, forcarSobrescrita = false) {
       const t = (texto || "").trim();
-      const base = removerAcentos(t);
+      const base = corrigirErrosVoz(t);
+
+      const dataMatch = t.match(/\b(\d{2})\/(\d{2})\/(\d{2,4})\b/);
+      if (dataMatch && (forcarSobrescrita || !dataEditadaManualmente)) {
+        const ano = dataMatch[3].length === 2 ? `20${dataMatch[3]}` : dataMatch[3];
+        dataEl.value = `${ano}-${dataMatch[2]}-${dataMatch[1]}`;
+      }
+
+      const horaExtraida = extrairHoraIndependente(base);
+      if (horaExtraida && (forcarSobrescrita || !horaEditadaManualmente)) {
+        horaEl.value = horaExtraida;
+      }
 
       const diesel = extrairNumeroFlexivel(t, ["diesel", "oleo diesel", "s10", "s500"]);
       const oleoMineral = extrairNumeroFlexivel(t, ["oleo mineral", "mineral"]);
@@ -289,57 +389,23 @@
         return;
       }
 
-      const locMatch = t.match(
-        /\b(?:campo|fazenda|lavoura|talhao|talhão|escritorio|escritório|sede|cidade|obra|fabrica|fábrica|posto(?:\s+de\s+saude|\s+de\s+saúde)?)(?:\s+(?:norte|sul|leste|oeste|central|zona\s+[a-z0-9]+|regiao\s+[a-z0-9]+|região\s+[a-z0-9]+))?/i
-      );
-      let localNorm = localEl.value.trim();
-      if (locMatch && (forcarSobrescrita || !localNorm)) {
-        localNorm = locMatch[0].replace(/\s+/g, " ").trim().toUpperCase();
-        localEl.value = localNorm;
-      }
-
-      const mat = t.match(/matr[ií]cula\s*[:\-]?\s*(\d{3,6})/i)?.[1] || "";
-      const nome =
-        t.match(/(?:funcion[aá]rio|operador(?:a)?|motorista|sou\s+(?:o|a))\s+([A-Za-zÀ-ÿ]+)/i)?.[1]?.toUpperCase() || "";
-      const areaCorp =
-        t.match(/\b(rh|recursos\s+humanos|ger[eê]ncia|diretoria|financeiro|compras|jur[ií]dico)\b/i)?.[1]?.toUpperCase() || "";
-
-      if (forcarSobrescrita || !operadorEl.value.trim()) {
-        if (nome && mat) operadorEl.value = `${nome}/${mat}`;
-        else if (nome) operadorEl.value = nome;
-        else if (mat) operadorEl.value = mat;
-        else if (areaCorp) operadorEl.value = areaCorp;
-      }
-
-      const eqMatch = t.match(
-        /\b(m[aá]quina\s+fertilizadora|fertilizadora|adubadeira|m[aá]quina\s+[A-Za-z0-9-]+|trator(?:\s+(?:de\s+)?[A-Za-z0-9]+)?|caminh[aã]o(?:\s+(?:ba[uú]|ca[çc]amba|[A-Za-z0-9]+))?|caminhonete|picap(?:e)?|pic\s*cap|pickup|colheitadeira|pulverizador|retroescavadeira|pa\s*carregadeira|pá\s*carregadeira)\b/i
-      );
       const temFert = fertilizantes > 0 || /fertiliz|adub/i.test(base);
-      const contextoAdm = /\b(escrit[oó]rio|rh|recursos\s+humanos|ger[eê]ncia|diretoria|sede|administrativ[oa])\b/i.test(t);
-
-      let equipNorm = "";
-      if (eqMatch) {
-        const rawEq = eqMatch[1].replace(/\s+/g, " ").toUpperCase();
-        equipNorm = rawEq === "FERTILIZADORA" || rawEq === "ADUBADEIRA" ? "MAQUINA FERTILIZADORA" : rawEq;
-      } else if (temFert) {
-        equipNorm = "MAQUINA FERTILIZADORA";
-      } else if (contextoAdm) {
-        equipNorm = "ADMINISTRATIVO";
+      const resp = extrairResponsavel(base);
+      if (resp && (forcarSobrescrita || !operadorEl.value.trim())) {
+        operadorEl.value = resp;
       }
 
-      if (equipNorm && (forcarSobrescrita || !equipamentoEl.value.trim())) {
-        equipamentoEl.value = equipNorm;
+      const { equip, cat, contextoAdm } = extrairEquipamentoECategoria(base, temFert);
+      if (equip && (forcarSobrescrita || !equipamentoEl.value.trim())) {
+        equipamentoEl.value = equip;
+      }
+      if (cat && (forcarSobrescrita || !categoriaEl.value.trim())) {
+        categoriaEl.value = cat;
       }
 
-      const placa = t.match(/\bplaca\s*[:\-]?\s*([A-Z0-9-]{7,8})\b/i)?.[1];
-      let catNorm = "";
-      if (placa) catNorm = `PLACA ${placa.toUpperCase()}`;
-      else if (/fertiliz|adub/i.test(base) || /fertiliz/i.test(equipNorm)) catNorm = "FERTILIZADORA";
-      else if (equipNorm) catNorm = equipNorm;
-      else if (contextoAdm) catNorm = "CORPORATIVO";
-
-      if (catNorm && (forcarSobrescrita || !categoriaEl.value.trim())) {
-        categoriaEl.value = catNorm;
+      const localNorm = extrairLocal(base, contextoAdm);
+      if (localNorm && (forcarSobrescrita || !localEl.value.trim())) {
+        localEl.value = localNorm;
       }
 
       extra = {
@@ -350,8 +416,8 @@
         gasolina,
         fertilizantes,
         suplementos,
-        manutencao: montarOperacao(t, localNorm, temFert),
-        ocorrencias: /problema|quebr|falha|atras|falta|acidente|ocorrencia|ocorrência/i.test(t)
+        manutencao: montarOperacao(t, localEl.value.trim() || localNorm, temFert),
+        ocorrencias: /problema|quebr|falha|atras|falta|acidente|ocorrencia/i.test(base)
           ? "atenção / ocorrência"
           : "tudo ok"
       };
@@ -364,7 +430,7 @@
         `Prévia A:S → Resp: ${operadorEl.value || "-"} | Equip: ${equipamentoEl.value || "-"} | ` +
         `Cat: ${categoriaEl.value || "-"} | Local: ${localEl.value || "-"} | ` +
         `Diesel: ${extra.diesel}L | Mineral: ${extra.oleoMineral}L | ARLA: ${extra.arla}L | ` +
-        `Fert: ${extra.fertilizantes} | Op: ${extra.manutencao}`;
+        `Fert: ${extra.fertilizantes} | Hora: ${horaEl.value || "-"}`;
     }
 
     function mostrarStatus(msg, tipo) {
@@ -375,8 +441,8 @@
     dataHoraLocal();
     atualizarPreview();
 
-    dataEl.addEventListener("change", () => { dataEditadaManualmente = true; });
-    horaEl.addEventListener("change", () => { horaEditadaManualmente = true; });
+    dataEl.addEventListener("change", () => { dataEditadaManualmente = true; atualizarPreview(); });
+    horaEl.addEventListener("change", () => { horaEditadaManualmente = true; atualizarPreview(); });
 
     [descricaoEl, operadorEl, equipamentoEl, categoriaEl, localEl].forEach((el) => {
       el.addEventListener("input", () => {
@@ -471,6 +537,10 @@
         btnEnviar.disabled = false;
       }
     });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
   </script>
 </body>
 </html>

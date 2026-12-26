@@ -61,7 +61,7 @@ async function gerarProximoId(sheetId, token, aba = "LANCAMENTOS") {
   const linhas = Array.isArray(data.values) ? data.values : [];
   let maiorSeq = 0;
 
-  // Ignora IDs fora da sequência normal (ex: OP 1590 legado) para não estourar a numeração
+  // Considera apenas IDs OP00xx até 999 para ignorar legados como OP 1590 ou saltos de teste
   for (const linha of linhas) {
     const valor = String(linha?.[0] || "").trim();
     const match = valor.match(/^OP\s*0*(\d+)$/i);
@@ -78,10 +78,15 @@ async function gerarProximoId(sheetId, token, aba = "LANCAMENTOS") {
 
 function normalizarData(dataStr, fallbackDate) {
   const v = String(dataStr || "").trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  const iso = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) {
+    const ano = Number(iso[1]) < 2020 ? fallbackDate.slice(0, 4) : iso[1];
+    return `${ano}-${iso[2]}-${iso[3]}`;
+  }
   const br = v.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
   if (br) {
-    const ano = br[3].length === 2 ? `20${br[3]}` : br[3];
+    const anoBr = br[3].length === 2 ? `20${br[3]}` : br[3];
+    const ano = Number(anoBr) < 2020 ? fallbackDate.slice(0, 4) : anoBr;
     return `${ano}-${br[2]}-${br[1]}`;
   }
   return fallbackDate;
@@ -132,7 +137,7 @@ export default async function handler(req, res) {
     const token = await getAccessToken(email, privateKey);
 
     const aba = "LANCAMENTOS";
-    const idSequencial = body.id || (await gerarProximoId(sheetId, token, aba));
+    const idSequencial = await gerarProximoId(sheetId, token, aba);
 
     const fallbackDate = agora.toISOString().slice(0, 10);
     const fallbackHora = agora.toTimeString().slice(0, 8);
@@ -141,33 +146,29 @@ export default async function handler(req, res) {
     const horaStr = normalizarHora(body.hora, fallbackHora);
     const turno = body.turno || descobrirTurno(horaStr);
 
-    const values = Array.isArray(body.values)
-      ? body.values
-      : [
-          idSequencial,                        // A: ID
-          dataStr,                             // B: DATA
-          horaStr,                             // C: HORA
-          body.operador || "",                 // D: OPERADOR/MATRICULA
-          body.equipamento || "",              // E: EQUIPAMENTO
-          body.categoria || "",                // F: CATEGORIA
-          body.descricao || "",                // G: DESCRIÇÃO DO RELATO
-          numeroOuZero(body.diesel),           // H: DIESEL (LITROS)
-          numeroOuZero(body.oleoMineral),      // I: OLEO MINERAL (LITROS)
-          numeroOuZero(body.arla),             // J: ARLA
-          numeroOuZero(body.outrosOleos),      // K: OUTROS OLEOS/ESPECIFICOS(LITROS)
-          numeroOuZero(body.gasolina),         // L: GASOLINA
-          numeroOuZero(body.fertilizantes),    // M: FERTILIZANTES/SEMENTES(INSUMOS)
-          numeroOuZero(body.suplementos),      // N: SUPLEMENTOS/LIMPZAS(DESPESAS GERAIS
-          body.local || "",                    // O: OPERAÇÃO/LOCAL
-          body.status || "em operação",        // P: STATUS
-          turno,                               // Q: TURNO
-          body.manutencao || "tudo ok",        // R: TIPO DE MANUTENÇÃO/OPERAÇÃO
-          body.ocorrencias || "tudo ok",       // S: STATUS DE PESSOAL/OCORRENCIAS
-        ];
+    const values = [
+      idSequencial,                        // A: ID
+      dataStr,                             // B: DATA
+      horaStr,                             // C: HORA
+      body.operador || "",                 // D: OPERADOR/MATRICULA
+      body.equipamento || "",              // E: EQUIPAMENTO
+      body.categoria || "",                // F: CATEGORIA
+      body.descricao || "",                // G: DESCRIÇÃO DO RELATO
+      numeroOuZero(body.diesel),           // H: DIESEL (LITROS)
+      numeroOuZero(body.oleoMineral),      // I: OLEO MINERAL (LITROS)
+      numeroOuZero(body.arla),             // J: ARLA
+      numeroOuZero(body.outrosOleos),      // K: OUTROS OLEOS/ESPECIFICOS(LITROS)
+      numeroOuZero(body.gasolina),         // L: GASOLINA
+      numeroOuZero(body.fertilizantes),    // M: FERTILIZANTES/SEMENTES(INSUMOS)
+      numeroOuZero(body.suplementos),      // N: SUPLEMENTOS/LIMPZAS(DESPESAS GERAIS
+      body.local || "",                    // O: OPERAÇÃO/LOCAL
+      body.status || "em operação",        // P: STATUS
+      turno,                               // Q: TURNO
+      body.manutencao || "tudo ok",        // R: TIPO DE MANUTENÇÃO/OPERAÇÃO
+      body.ocorrencias || "tudo ok",       // S: STATUS DE PESSOAL/OCORRENCIAS
+    ];
 
-    const sheetRange = body.range || `${aba}!A:S`;
-    const range = encodeURIComponent(sheetRange);
-
+    const range = encodeURIComponent(`${aba}!A:S`);
     const url = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}:append?valueInputOption=USER_ENTERED`;
     const sheetRes = await fetch(url, {
       method: "POST",

@@ -59,18 +59,44 @@ async function gerarProximoId(sheetId, token, aba = "LANCAMENTOS") {
 
   const data = await res.json();
   const linhas = Array.isArray(data.values) ? data.values : [];
-  let maiorNumero = 0;
+  let maiorSeq = 0;
 
+  // Ignora IDs fora da sequência normal (ex: OP 1590 legado) para não estourar a numeração
   for (const linha of linhas) {
     const valor = String(linha?.[0] || "").trim();
     const match = valor.match(/^OP\s*0*(\d+)$/i);
     if (match) {
       const numero = Number(match[1]);
-      if (numero > maiorNumero) maiorNumero = numero;
+      if (numero > maiorSeq && numero < 1000) {
+        maiorSeq = numero;
+      }
     }
   }
 
-  return `OP${String(maiorNumero + 1).padStart(4, "0")}`;
+  return `OP${String(maiorSeq + 1).padStart(4, "0")}`;
+}
+
+function normalizarData(dataStr, fallbackDate) {
+  const v = String(dataStr || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  const br = v.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
+  if (br) {
+    const ano = br[3].length === 2 ? `20${br[3]}` : br[3];
+    return `${ano}-${br[2]}-${br[1]}`;
+  }
+  return fallbackDate;
+}
+
+function normalizarHora(horaStr, fallbackHora) {
+  const v = String(horaStr || "").trim();
+  if (/^([01]?\d|2[0-3]):([0-5]\d)$/.test(v)) {
+    return `${v.padStart(5, "0")}:00`;
+  }
+  if (/^([01]?\d|2[0-3]):([0-5]\d):([0-5]\d)$/.test(v)) {
+    const [h, m, s] = v.split(":");
+    return `${h.padStart(2, "0")}:${m}:${s}`;
+  }
+  return fallbackHora;
 }
 
 function descobrirTurno(horaStr) {
@@ -107,8 +133,12 @@ export default async function handler(req, res) {
 
     const aba = "LANCAMENTOS";
     const idSequencial = body.id || (await gerarProximoId(sheetId, token, aba));
-    const dataStr = body.data || agora.toISOString().slice(0, 10);
-    const horaStr = body.hora || agora.toTimeString().slice(0, 8);
+
+    const fallbackDate = agora.toISOString().slice(0, 10);
+    const fallbackHora = agora.toTimeString().slice(0, 8);
+
+    const dataStr = normalizarData(body.data, fallbackDate);
+    const horaStr = normalizarHora(body.hora, fallbackHora);
     const turno = body.turno || descobrirTurno(horaStr);
 
     const values = Array.isArray(body.values)
@@ -131,7 +161,7 @@ export default async function handler(req, res) {
           body.local || "",                    // O: OPERAÇÃO/LOCAL
           body.status || "em operação",        // P: STATUS
           turno,                               // Q: TURNO
-          body.manutencao || "",               // R: TIPO DE MANUTENÇÃO/OPERAÇÃO
+          body.manutencao || "tudo ok",        // R: TIPO DE MANUTENÇÃO/OPERAÇÃO
           body.ocorrencias || "tudo ok",       // S: STATUS DE PESSOAL/OCORRENCIAS
         ];
 

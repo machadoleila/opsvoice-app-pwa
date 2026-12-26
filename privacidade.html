@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Política de Privacidade — OpsVoice</title>
+  <title>Política de Privacidade – OpsVoice</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -24,31 +24,37 @@
     h1 { color: #ffffff; font-size: 1.6rem; margin-bottom: 6px; }
     h2 { color: #38bdf8; font-size: 1.15rem; margin-top: 24px; margin-bottom: 8px; }
     p, li { color: #cbd5e1; font-size: 0.98rem; }
+    code { background: #0f172a; padding: 2px 6px; border-radius: 6px; color: #e2e8f0; }
     .meta { color: #94a3b8; font-size: 0.88rem; margin-bottom: 20px; }
+    a { color: #38bdf8; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>Política de Privacidade — OpsVoice</h1>
+    <h1>Política de Privacidade – OpsVoice</h1>
     <p class="meta">Última atualização: Dezembro de 2026</p>
 
-    <p>O aplicativo <strong>OpsVoice</strong> foi desenvolvido para auxiliar empresas e equipes de campo no registro rápido de abastecimentos, movimentação de frota e ocorrências operacionais por meio de comandos de voz ou texto.</p>
+    <p>O aplicativo <strong>OpsVoice</strong> foi desenvolvido para auxiliar empresas e equipes de campo no registro rápido de abastecimentos, operações, insumos e ocorrências por voz.</p>
 
-    <h2>1. Dados Coletados e Finalidade</h2>
+    <h2>1. Dados Coletados, Bases Legais e Finalidade</h2>
     <ul>
-      <li><strong>Áudio e Transcrição de Voz:</strong> O microfone do dispositivo é utilizado exclusivamente quando acionado pelo usuário para converter a fala em texto operacional (identificação de máquina, volumes abastecidos, turno e ocorrências).</li>
-      <li><strong>Registros Operacionais:</strong> Os dados extraídos são estruturados e armazenados na planilha operacional vinculada à empresa contratante.</li>
-      <li><strong>Identificador da Empresa:</strong> O código do cliente é armazenado localmente no dispositivo (<code>localStorage</code>) apenas para direcionar os registros ao ambiente correto.</li>
+      <li><strong>Áudio e Transcrição de Voz:</strong> o microfone é utilizado apenas quando acionado pelo usuário para conversão em texto operacional.</li>
+      <li><strong>Registros Operacionais e Identificação:</strong> matrícula/operador, equipamento, data, hora, volumes e relatos são armazenados no ambiente operacional contratado pela empresa cliente (com isolamento lógico ou bases separadas por organização).</li>
+      <li><strong>Identificador Local:</strong> configurações de sessão ou código de cliente podem ser guardados localmente no dispositivo (<code>localStorage</code>).</li>
+      <li><strong>Finalidade e Base Legal:</strong> execução de contrato/serviço operacional e legítimo interesse corporativo, conforme a LGPD (Lei nº 13.709/2018) e normas aplicáveis de proteção de dados.</li>
     </ul>
 
-    <h2>2. Compartilhamento e Segurança</h2>
-    <p>O OpsVoice não vende, aluga ou comercializa dados pessoais ou operacionais com terceiros. O processamento de linguagem natural ocorre exclusivamente para estruturar os relatos enviados pelo próprio usuário, utilizando conexões criptografadas (HTTPS).</p>
+    <h2>2. Compartilhamento, Isolamento e Segurança</h2>
+    <p>O OpsVoice não vende, aluga ou comercializa dados pessoais ou operacionais. O acesso aos registros é segmentado por cliente/empresa para evitar exposição cruzada entre organizações. O processamento de linguagem natural e a infraestrutura de hospedagem ocorrem apenas por meio de provedores necessários ao funcionamento do serviço, sob controles de acesso e transporte seguro (HTTPS).</p>
 
-    <h2>3. Permissões do Dispositivo</h2>
-    <p>O aplicativo solicita permissão de acesso ao <strong>Microfone</strong> (<code>RECORD_AUDIO</code>) apenas para viabilizar o ditado por voz. O usuário pode revogar essa permissão a qualquer momento nas configurações do sistema Android.</p>
+    <h2>3. Retenção, Direitos do Titular e Permissões</h2>
+    <ul>
+      <li><strong>Permissão de Microfone:</strong> solicitada (<code>RECORD_AUDIO</code> no Android quando empacotado) exclusivamente para ditado; pode ser revogada nas definições do aparelho.</li>
+      <li><strong>Retenção e Exclusão:</strong> os dados permanecem pelo período definido pela empresa contratante ou exigência legal. Solicitações de acesso, correção, eliminação ou oposição devem ser direcionadas ao controlador da conta (a empresa empregadora/associada) ou ao suporte abaixo.</li>
+    </ul>
 
     <h2>4. Contato e Suporte</h2>
-    <p>Em caso de dúvidas sobre privacidade, exclusão de registros ou suporte técnico, entre em contato pelo e-mail: <strong>leilacorream@gmail.com</strong>.</p>
+    <p>Em caso de dúvidas sobre privacidade, conformidade ou solicitações de titulares, contacte: <strong>leilacorream@gmail.com</strong> (substitua pelo e-mail oficial de DPO/suporte corporativo antes do lançamento comercial).</p>
   </div>
 </body>
 </html>

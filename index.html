@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#0f172a" />
-  <title>OpsVoice – Field Logs</title>
+  <title>OpsVoice</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -30,35 +30,57 @@
     }
     .top-bar {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       gap: 12px;
-      flex-wrap: wrap;
+      margin-bottom: 18px;
+      position: relative;
     }
-    h1 { margin: 0 0 6px; font-size: 24px; }
-    p.sub { margin: 0 0 18px; color: #cbd5e1; font-size: 14px; }
-    .lang-group {
+    h1 { margin: 0; font-size: 24px; }
+    .lang-menu-wrap { position: relative; }
+    .lang-trigger {
       display: inline-flex;
-      gap: 6px;
-      background: #0f172a;
-      padding: 4px;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
       border-radius: 10px;
-      border: 1px solid #334155;
-    }
-    .lang-btn {
-      padding: 6px 10px;
-      border-radius: 7px;
-      border: 0;
-      background: transparent;
-      color: #cbd5e1;
-      font-size: 12px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
     }
-    .lang-btn.active {
-      background: #2563eb;
-      color: #fff;
+    .lang-popover {
+      display: none;
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      width: 220px;
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-radius: 12px;
+      padding: 6px;
+      z-index: 30;
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45);
     }
+    .lang-popover.open { display: block; }
+    .lang-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 11px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #e2e8f0;
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .lang-option:hover { background: #1e293b; }
+    .lang-option.active { background: #2563eb; color: #fff; font-weight: 600; }
     .grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -82,7 +104,6 @@
       font-family: inherit;
     }
     textarea { min-height: 112px; resize: vertical; }
-    .hint { font-size: 12px; color: #94a3b8; margin-top: 4px; }
     .preview {
       margin-top: 12px;
       padding: 10px 12px;
@@ -131,14 +152,21 @@
 <body>
   <main class="card">
     <div class="top-bar">
-      <div>
-        <h1>OpsVoice</h1>
-        <p class="sub" id="subText"></p>
-      </div>
-      <div class="lang-group" role="group" aria-label="Language selector">
-        <button type="button" class="lang-btn" data-lang="en-US">EN</button>
-        <button type="button" class="lang-btn" data-lang="es-ES">ES</button>
-        <button type="button" class="lang-btn" data-lang="pt-BR">PT</button>
+      <h1>OpsVoice</h1>
+      <div class="lang-menu-wrap">
+        <button type="button" class="lang-trigger" id="btnLangMenu" aria-expanded="false" aria-controls="langPopover">
+          <span aria-hidden="true">☰</span>
+          <span id="langLabel">Languages</span>
+        </button>
+        <div class="lang-popover" id="langPopover" role="menu">
+          <button type="button" class="lang-option" data-lang="en-US"><span>English (US)</span><span>EN</span></button>
+          <button type="button" class="lang-option" data-lang="es-ES"><span>Español</span><span>ES</span></button>
+          <button type="button" class="lang-option" data-lang="pt-BR"><span>Português</span><span>PT</span></button>
+          <button type="button" class="lang-option" data-lang="fr-FR"><span>Français</span><span>FR</span></button>
+          <button type="button" class="lang-option" data-lang="de-DE"><span>Deutsch</span><span>DE</span></button>
+          <button type="button" class="lang-option" data-lang="it-IT"><span>Italiano</span><span>IT</span></button>
+          <button type="button" class="lang-option" data-lang="zh-CN"><span>中文</span><span>ZH</span></button>
+        </div>
       </div>
     </div>
 
@@ -146,8 +174,7 @@
       <div class="grid">
         <div class="full">
           <label for="descricao" id="lblDescricao"></label>
-          <textarea id="descricao" name="descricao"></textarea>
-          <div class="hint" id="hintDescricao"></div>
+          <textarea id="descricao" name="descricao" data-voice-parser="tolerant"></textarea>
         </div>
         <div>
           <label for="data" id="lblData"></label>
@@ -190,121 +217,274 @@
   <script>
     const I18N = {
       "en-US": {
-        title: "OpsVoice – Field Logs",
-        sub: "Speak or write out of order (field, machinery, HR, management, or executive). Review and send to A:S.",
+        title: "OpsVoice",
+        langBtn: "Languages",
         lblDescricao: "Report description (voice or text)",
-        phDescricao: "Ex: Operator Claudineia, badge 8079, time 10:06, planter tractor, 1.5 tons corn...",
-        hintDescricao: "No fixed order required. Handles common dictation slips, repeated words, and fractions.",
+        phDescricao: "Operator, ID, time, equipment, fuel or input...",
         lblData: "Date",
         lblHora: "Time",
-        lblOperador: "Operator / Badge / Dept",
-        phOperador: "Ex: CLAUDINEIA/8079",
+        lblOperador: "Operator / ID / Department",
+        phOperador: "Name / ID",
         lblEquipamento: "Equipment / Unit",
-        phEquipamento: "Ex: PLANTER TRACTOR or ADMIN",
+        phEquipamento: "Tractor, truck, office...",
         lblCategoria: "Category / Plate",
-        phCategoria: "Ex: TRACTOR or SPREADER",
+        phCategoria: "Category or plate",
         lblLocal: "Operation / Location",
-        phLocal: "Ex: NORTH FIELD or OFFICE",
-        previewEmpty: "Auto preview: waiting for report.",
+        phLocal: "Field, farm, site...",
+        previewEmpty: "Preview: waiting for entry.",
         previewFmt: (p) =>
-          `Preview A:S → Op: ${p.op} | Eq: ${p.eq} | Cat: ${p.cat} | Loc: ${p.loc} | ` +
-          `Diesel: ${p.diesel}L | Mineral: ${p.mineral}L | DEF/ARLA: ${p.arla}L | ` +
-          `Fert/Grain: ${p.fert} | Time: ${p.hora}`,
+          `Preview → Op: ${p.op} | Eq: ${p.eq} | Cat: ${p.cat} | Loc: ${p.loc} | ` +
+          `Diesel: ${p.diesel}L | Mineral: ${p.mineral}L | DEF: ${p.arla}L | ` +
+          `Inputs: ${p.fert} | Time: ${p.hora}`,
         btnVoice: "Speak report",
         btnVoiceStop: "Stop voice",
-        btnVoiceUnavailable: "Voice unavailable in this browser",
-        btnSend: "Send to sheet",
+        btnVoiceUnavailable: "Voice unavailable",
+        btnSend: "Submit",
         btnClear: "Clear",
-        voicePaused: "Microphone paused. Review or click Send.",
-        voiceListening: "Listening... speak your report (short pauses continue).",
-        voiceCaptured: "Voice captured. Review and click Send.",
-        voiceError: "Could not capture audio. Type normally.",
-        sending: "Sending entry...",
-        sentOk: (id) => `Saved successfully! ID: ${id || "ok"}`,
-        sendErr: (msg) => `Send failed: ${msg}`,
-        opFert: (loc) => loc ? `Apply fertilizer at ${loc}` : "Apply fertilizer",
-        opMaintFallback: "all good"
+        voicePaused: "Microphone paused.",
+        voiceListening: "Listening...",
+        voiceCaptured: "Voice captured.",
+        voiceError: "Could not capture audio.",
+        sending: "Submitting...",
+        sentOk: (id) => `Submitted. Ref: ${id || "ok"}`,
+        sendErr: (msg) => `Error: ${msg}`,
+        opFert: (loc) => loc ? `Input application - ${loc}` : "Input application",
+        opMaintFallback: "ok"
       },
       "es-ES": {
-        title: "OpsVoice – Registros",
-        sub: "Habla o escribe sin orden fijo (campo, maquinaria, RR. HH., gerencia o dirección). Revisa y envía a A:S.",
+        title: "OpsVoice",
+        langBtn: "Idiomas",
         lblDescricao: "Descripción del parte (voz o texto)",
-        phDescricao: "Ej: Operadora Claudineia, legajo 8079, hora 10:06, tractor sembrador, 1.5 toneladas maíz...",
-        hintDescricao: "No requiere orden fijo. Tolera errores comunes de dictado, repeticiones y fracciones.",
+        phDescricao: "Operador, legajo, hora, equipo, combustible...",
         lblData: "Fecha",
         lblHora: "Hora",
         lblOperador: "Operador / Legajo / Área",
-        phOperador: "Ej: CLAUDINEIA/8079",
+        phOperador: "Nombre / ID",
         lblEquipamento: "Equipo / Frente",
-        phEquipamento: "Ej: TRACTOR SEMBRADOR o ADMIN",
+        phEquipamento: "Tractor, camión, oficina...",
         lblCategoria: "Categoría / Patente",
-        phCategoria: "Ej: TRACTOR o FERTILIZADORA",
+        phCategoria: "Categoría o patente",
         lblLocal: "Operación / Ubicación",
-        phLocal: "Ej: CAMPO NORTE o OFICINA",
-        previewEmpty: "Vista previa automática: esperando parte.",
+        phLocal: "Campo, finca, sede...",
+        previewEmpty: "Vista previa: esperando registro.",
         previewFmt: (p) =>
-          `Vista A:S → Op: ${p.op} | Eq: ${p.eq} | Cat: ${p.cat} | Ub: ${p.loc} | ` +
-          `Diésel: ${p.diesel}L | Mineral: ${p.mineral}L | Urea/ARLA: ${p.arla}L | ` +
-          `Fert/Grano: ${p.fert} | Hora: ${p.hora}`,
+          `Vista → Op: ${p.op} | Eq: ${p.eq} | Cat: ${p.cat} | Ub: ${p.loc} | ` +
+          `Diésel: ${p.diesel}L | Mineral: ${p.mineral}L | DEF: ${p.arla}L | ` +
+          `Insumos: ${p.fert} | Hora: ${p.hora}`,
         btnVoice: "Dictar parte",
         btnVoiceStop: "Detener voz",
-        btnVoiceUnavailable: "Voz no disponible en este navegador",
-        btnSend: "Enviar a hoja",
+        btnVoiceUnavailable: "Voz no disponible",
+        btnSend: "Enviar",
         btnClear: "Limpiar",
-        voicePaused: "Micrófono en pausa. Revisa o pulsa Enviar.",
-        voiceListening: "Escuchando... dicta el parte (las pausas cortas continúan).",
-        voiceCaptured: "Voz capturada. Revisa y pulsa Enviar.",
-        voiceError: "No se pudo capturar el audio. Escribe normalmente.",
-        sending: "Enviando registro...",
-        sentOk: (id) => `¡Guardado con éxito! ID: ${id || "ok"}`,
-        sendErr: (msg) => `Error al enviar: ${msg}`,
-        opFert: (loc) => loc ? `Aplicar fertilizante en ${loc}` : "Aplicar fertilizante",
-        opMaintFallback: "todo ok"
+        voicePaused: "Micrófono en pausa.",
+        voiceListening: "Escuchando...",
+        voiceCaptured: "Voz capturada.",
+        voiceError: "No se pudo capturar el audio.",
+        sending: "Enviando...",
+        sentOk: (id) => `Enviado. Ref: ${id || "ok"}`,
+        sendErr: (msg) => `Error: ${msg}`,
+        opFert: (loc) => loc ? `Aplicación de insumos - ${loc}` : "Aplicación de insumos",
+        opMaintFallback: "ok"
       },
       "pt-BR": {
-        title: "OpsVoice – Lançamentos",
-        sub: "Fale ou escreva fora de ordem (campo, máquina, RH, gerência ou diretoria). Revise e envie para A:S.",
+        title: "OpsVoice",
+        langBtn: "Idiomas",
         lblDescricao: "Descrição do relato (voz ou texto)",
-        phDescricao: "Ex: Funcionária Claudineia, matrícula 8079, horário 10:06, trator...",
-        hintDescricao: "Não precisa seguir ordem fixa. Tolera erros comuns de ditado no celular (palavras repetidas, números por extenso e frações).",
+        phDescricao: "Operador, matrícula, horário, equipamento, insumos...",
         lblData: "Data",
         lblHora: "Hora",
         lblOperador: "Operador / Matrícula / Setor",
-        phOperador: "Ex: CLAUDINEIA/8079",
+        phOperador: "Nome / Matrícula",
         lblEquipamento: "Equipamento / Frente",
-        phEquipamento: "Ex: TRATOR DE PLANTIO ou ADMINISTRATIVO",
+        phEquipamento: "Trator, caminhão, escritório...",
         lblCategoria: "Categoria / Placa",
-        phCategoria: "Ex: TRATOR ou FERTILIZADORA",
+        phCategoria: "Categoria ou placa",
         lblLocal: "Operação / Local",
-        phLocal: "Ex: CAMPO NORTE ou ESCRITÓRIO",
-        previewEmpty: "Prévia automática: aguardando relato.",
+        phLocal: "Campo, fazenda, unidade...",
+        previewEmpty: "Prévia: aguardando registro.",
         previewFmt: (p) =>
-          `Prévia A:S → Resp: ${p.op} | Equip: ${p.eq} | Cat: ${p.cat} | Local: ${p.loc} | ` +
+          `Prévia → Resp: ${p.op} | Equip: ${p.eq} | Cat: ${p.cat} | Local: ${p.loc} | ` +
           `Diesel: ${p.diesel}L | Mineral: ${p.mineral}L | ARLA: ${p.arla}L | ` +
-          `Fert/Grãos: ${p.fert} | Hora: ${p.hora}`,
+          `Insumos: ${p.fert} | Hora: ${p.hora}`,
         btnVoice: "Falar relato",
         btnVoiceStop: "Parar voz",
-        btnVoiceUnavailable: "Voz indisponível neste navegador",
-        btnSend: "Enviar para planilha",
+        btnVoiceUnavailable: "Voz indisponível",
+        btnSend: "Enviar",
         btnClear: "Limpar",
-        voicePaused: "Microfone pausado. Revise ou clique em Enviar.",
-        voiceListening: "Ouvindo... fale o relato (pausas curtas continuam).",
-        voiceCaptured: "Relato capturado por voz. Revise e clique em Enviar.",
-        voiceError: "Não foi possível capturar o áudio. Digite normalmente.",
-        sending: "Enviando lançamento...",
-        sentOk: (id) => `Gravado com sucesso! ID: ${id || "ok"}`,
-        sendErr: (msg) => `Falha ao enviar: ${msg}`,
-        opFert: (loc) => loc ? `Passar fertilizante no ${loc}` : "Passar fertilizante",
-        opMaintFallback: "tudo ok"
+        voicePaused: "Microfone pausado.",
+        voiceListening: "Ouvindo...",
+        voiceCaptured: "Relato capturado.",
+        voiceError: "Não foi possível capturar o áudio.",
+        sending: "Enviando...",
+        sentOk: (id) => `Enviado. Ref: ${id || "ok"}`,
+        sendErr: (msg) => `Erro: ${msg}`,
+        opFert: (loc) => loc ? `Aplicação de insumos - ${loc}` : "Aplicação de insumos",
+        opMaintFallback: "ok"
+      },
+      "fr-FR": {
+        title: "OpsVoice",
+        langBtn: "Langues",
+        lblDescricao: "Description du rapport (voix ou texte)",
+        phDescricao: "Opérateur, matricule, heure, engin, intrants...",
+        lblData: "Date",
+        lblHora: "Heure",
+        lblOperador: "Opérateur / Matricule / Service",
+        phOperador: "Nom / ID",
+        lblEquipamento: "Équipement / Unité",
+        phEquipamento: "Tracteur, camion, bureau...",
+        lblCategoria: "Catégorie / Plaque",
+        phCategoria: "Catégorie ou plaque",
+        lblLocal: "Opération / Lieu",
+        phLocal: "Champ, ferme, site...",
+        previewEmpty: "Aperçu : en attente.",
+        previewFmt: (p) =>
+          `Aperçu → Op: ${p.op} | Éq: ${p.eq} | Cat: ${p.cat} | Lieu: ${p.loc} | ` +
+          `Diesel: ${p.diesel}L | Minéral: ${p.mineral}L | DEF: ${p.arla}L | ` +
+          `Intrants: ${p.fert} | Heure: ${p.hora}`,
+        btnVoice: "Dicter",
+        btnVoiceStop: "Arrêter",
+        btnVoiceUnavailable: "Voix indisponible",
+        btnSend: "Envoyer",
+        btnClear: "Effacer",
+        voicePaused: "Micro en pause.",
+        voiceListening: "Écoute...",
+        voiceCaptured: "Voix capturée.",
+        voiceError: "Audio indisponible.",
+        sending: "Envoi...",
+        sentOk: (id) => `Envoyé. Réf : ${id || "ok"}`,
+        sendErr: (msg) => `Erreur : ${msg}`,
+        opFert: (loc) => loc ? `Épandage - ${loc}` : "Épandage",
+        opMaintFallback: "ok"
+      },
+      "de-DE": {
+        title: "OpsVoice",
+        langBtn: "Sprachen",
+        lblDescricao: "Bericht (Sprache oder Text)",
+        phDescricao: "Fahrer, ID, Uhrzeit, Gerät, Kraftstoff...",
+        lblData: "Datum",
+        lblHora: "Uhrzeit",
+        lblOperador: "Fahrer / ID / Bereich",
+        phOperador: "Name / ID",
+        lblEquipamento: "Gerät / Einheit",
+        phEquipamento: "Traktor, LKW, Büro...",
+        lblCategoria: "Kategorie / Kennzeichen",
+        phCategoria: "Kategorie oder Kennzeichen",
+        lblLocal: "Einsatz / Ort",
+        phLocal: "Feld, Hof, Standort...",
+        previewEmpty: "Vorschau: wartet auf Eingabe.",
+        previewFmt: (p) =>
+          `Vorschau → Op: ${p.op} | Gr: ${p.eq} | Kat: ${p.cat} | Ort: ${p.loc} | ` +
+          `Diesel: ${p.diesel}L | Mineral: ${p.mineral}L | DEF: ${p.arla}L | ` +
+          `Mittel: ${p.fert} | Zeit: ${p.hora}`,
+        btnVoice: "Sprechen",
+        btnVoiceStop: "Stoppen",
+        btnVoiceUnavailable: "Sprache nicht verfügbar",
+        btnSend: "Senden",
+        btnClear: "Löschen",
+        voicePaused: "Mikrofon pausiert.",
+        voiceListening: "Hört zu...",
+        voiceCaptured: "Sprache erfasst.",
+        voiceError: "Audiofehler.",
+        sending: "Wird gesendet...",
+        sentOk: (id) => `Gesendet. Ref: ${id || "ok"}`,
+        sendErr: (msg) => `Fehler: ${msg}`,
+        opFert: (loc) => loc ? `Ausbringung - ${loc}` : "Ausbringung",
+        opMaintFallback: "ok"
+      },
+      "it-IT": {
+        title: "OpsVoice",
+        langBtn: "Lingue",
+        lblDescricao: "Descrizione (voce o testo)",
+        phDescricao: "Operatore, matricola, ora, mezzo, carburante...",
+        lblData: "Data",
+        lblHora: "Ora",
+        lblOperador: "Operatore / Matricola / Area",
+        phOperador: "Nome / ID",
+        lblEquipamento: "Mezzo / Unità",
+        phEquipamento: "Trattore, camion, ufficio...",
+        lblCategoria: "Categoria / Targa",
+        phCategoria: "Categoria o targa",
+        lblLocal: "Operazione / Luogo",
+        phLocal: "Campo, azienda, sede...",
+        previewEmpty: "Anteprima: in attesa.",
+        previewFmt: (p) =>
+          `Anteprima → Op: ${p.op} | Mezzo: ${p.eq} | Cat: ${p.cat} | Luogo: ${p.loc} | ` +
+          `Diesel: ${p.diesel}L | Minerale: ${p.mineral}L | DEF: ${p.arla}L | ` +
+          `Input: ${p.fert} | Ora: ${p.hora}`,
+        btnVoice: "Parla",
+        btnVoiceStop: "Ferma",
+        btnVoiceUnavailable: "Voce non disponibile",
+        btnSend: "Invia",
+        btnClear: "Pulisci",
+        voicePaused: "Microfono in pausa.",
+        voiceListening: "In ascolto...",
+        voiceCaptured: "Voce acquisita.",
+        voiceError: "Audio non acquisito.",
+        sending: "Invio...",
+        sentOk: (id) => `Inviato. Rif: ${id || "ok"}`,
+        sendErr: (msg) => `Errore: ${msg}`,
+        opFert: (loc) => loc ? `Distribuzione - ${loc}` : "Distribuzione",
+        opMaintFallback: "ok"
+      },
+      "zh-CN": {
+        title: "OpsVoice",
+        langBtn: "语言",
+        lblDescricao: "报告描述（语音或文本）",
+        phDescricao: "操作员、工号、时间、设备、燃油...",
+        lblData: "日期",
+        lblHora: "时间",
+        lblOperador: "操作员 / 工号 / 部门",
+        phOperador: "姓名 / 工号",
+        lblEquipamento: "设备 / 机组",
+        phEquipamento: "拖拉机、卡车、办公室...",
+        lblCategoria: "类别 / 车牌",
+        phCategoria: "类别或车牌",
+        lblLocal: "作业 / 地点",
+        phLocal: "地块、农场、站点...",
+        previewEmpty: "预览：等待输入。",
+        previewFmt: (p) =>
+          `预览 → 操作: ${p.op} | 设备: ${p.eq} | 类别: ${p.cat} | 地点: ${p.loc} | ` +
+          `柴油: ${p.diesel}L | 矿物油: ${p.mineral}L | DEF: ${p.arla}L | ` +
+          `物料: ${p.fert} | 时间: ${p.hora}`,
+        btnVoice: "语音录入",
+        btnVoiceStop: "停止语音",
+        btnVoiceUnavailable: "不支持语音",
+        btnSend: "提交",
+        btnClear: "清空",
+        voicePaused: "麦克风已暂停。",
+        voiceListening: "正在聆听...",
+        voiceCaptured: "已识别语音。",
+        voiceError: "无法采集音频。",
+        sending: "正在提交...",
+        sentOk: (id) => `已提交。编号：${id || "ok"}`,
+        sendErr: (msg) => `错误：${msg}`,
+        opFert: (loc) => loc ? `物料作业 - ${loc}` : "物料作业",
+        opMaintFallback: "ok"
       }
     };
+
+    function mapearLocaleParaSuportado(locale) {
+      const l = (locale || "").toLowerCase();
+      if (l.startsWith("pt")) return "pt-BR";
+      if (l.startsWith("es")) return "es-ES";
+      if (l.startsWith("fr")) return "fr-FR";
+      if (l.startsWith("de")) return "de-DE";
+      if (l.startsWith("it")) return "it-IT";
+      if (l.startsWith("zh")) return "zh-CN";
+      if (l.startsWith("en")) return "en-US";
+      return null;
+    }
 
     function detectarIdiomaInicial() {
       const salvo = localStorage.getItem("opsvoice_lang");
       if (salvo && I18N[salvo]) return salvo;
-      const nav = (navigator.language || "en-US").toLowerCase();
-      if (nav.startsWith("pt")) return "pt-BR";
-      if (nav.startsWith("es")) return "es-ES";
+      const candidatos = Array.isArray(navigator.languages) && navigator.languages.length
+        ? navigator.languages
+        : [navigator.language || "en-US"];
+      for (const c of candidatos) {
+        const mapped = mapearLocaleParaSuportado(c);
+        if (mapped) return mapped;
+      }
       return "en-US";
     }
 
@@ -313,6 +493,9 @@
     const form = document.getElementById("formLancamento");
     const statusEl = document.getElementById("status");
     const previewEl = document.getElementById("preview");
+    const btnLangMenu = document.getElementById("btnLangMenu");
+    const langPopover = document.getElementById("langPopover");
+    const langLabel = document.getElementById("langLabel");
     const btnVoz = document.getElementById("btnVoz");
     const btnEnviar = document.getElementById("btnEnviar");
     const btnLimpar = document.getElementById("btnLimpar");
@@ -336,8 +519,8 @@
       gasolina: 0,
       fertilizantes: 0,
       suplementos: 0,
-      manutencao: "tudo ok",
-      ocorrencias: "tudo ok"
+      manutencao: "ok",
+      ocorrencias: "ok"
     };
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -346,6 +529,11 @@
     let enviando = false;
     let textoBaseAntesDaSessao = "";
 
+    function fecharMenuIdiomas() {
+      langPopover.classList.remove("open");
+      btnLangMenu.setAttribute("aria-expanded", "false");
+    }
+
     function aplicarIdioma(lang) {
       currentLang = I18N[lang] ? lang : "en-US";
       localStorage.setItem("opsvoice_lang", currentLang);
@@ -353,10 +541,9 @@
 
       const t = I18N[currentLang];
       document.title = t.title;
-      document.getElementById("subText").textContent = t.sub;
+      langLabel.textContent = t.langBtn;
       document.getElementById("lblDescricao").textContent = t.lblDescricao;
       descricaoEl.placeholder = t.phDescricao;
-      document.getElementById("hintDescricao").textContent = t.hintDescricao;
       document.getElementById("lblData").textContent = t.lblData;
       document.getElementById("lblHora").textContent = t.lblHora;
       document.getElementById("lblOperador").textContent = t.lblOperador;
@@ -383,8 +570,8 @@
         }
       }
 
-      document.querySelectorAll(".lang-btn").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.lang === currentLang);
+      document.querySelectorAll(".lang-option").forEach((opt) => {
+        opt.classList.toggle("active", opt.dataset.lang === currentLang);
       });
 
       if (descricaoEl.value.trim()) {
@@ -417,7 +604,6 @@
         .replace(/\bfetil\w*\b/g, "fertilizadora")
         .replace(/\bfertilizan\w*\b/g, "fertilizante")
         .replace(/\bfertilizer\w*\b/g, "fertilizante")
-        .replace(/\bfertilizante\b/g, "fertilizante")
         .replace(/\btonelas?\b/g, "toneladas")
         .replace(/\btons?\b/g, "toneladas")
         .replace(/\btoneladas?\s+que\b/g, "tonelada e")
@@ -663,7 +849,7 @@
       if (!t) {
         extra = {
           diesel: 0, oleoMineral: 0, arla: 0, outrosOleos: 0, gasolina: 0,
-          fertilizantes: 0, suplementos: 0, manutencao: "tudo ok", ocorrencias: "tudo ok"
+          fertilizantes: 0, suplementos: 0, manutencao: "ok", ocorrencias: "ok"
         };
         atualizarPreview();
         return;
@@ -698,8 +884,8 @@
         suplementos,
         manutencao: montarOperacao(t, localEl.value.trim() || localNorm, temFert),
         ocorrencias: /problema|quebr|falha|atras|falta|acidente|ocorrencia|broken|issue|error|delay/i.test(base)
-          ? "atenção / ocorrência"
-          : "tudo ok"
+          ? "alert"
+          : "ok"
       };
 
       atualizarPreview();
@@ -749,8 +935,23 @@
     dataHoraLocal();
     aplicarIdioma(currentLang);
 
-    document.querySelectorAll(".lang-btn").forEach((btn) => {
-      btn.addEventListener("click", () => aplicarIdioma(btn.dataset.lang));
+    btnLangMenu.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const isOpen = langPopover.classList.toggle("open");
+      btnLangMenu.setAttribute("aria-expanded", String(isOpen));
+    });
+
+    document.querySelectorAll(".lang-option").forEach((opt) => {
+      opt.addEventListener("click", () => {
+        aplicarIdioma(opt.dataset.lang);
+        fecharMenuIdiomas();
+      });
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!langPopover.contains(e.target) && e.target !== btnLangMenu) {
+        fecharMenuIdiomas();
+      }
     });
 
     dataEl.addEventListener("change", () => { dataEditadaManualmente = true; atualizarPreview(); });

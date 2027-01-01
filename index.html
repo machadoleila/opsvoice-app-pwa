@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en-US">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#0f172a" />
-  <title>OpsVoice – Lançamentos</title>
+  <title>OpsVoice – Field Logs</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -28,8 +28,37 @@
       padding: 24px;
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
     }
+    .top-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
     h1 { margin: 0 0 6px; font-size: 24px; }
     p.sub { margin: 0 0 18px; color: #cbd5e1; font-size: 14px; }
+    .lang-group {
+      display: inline-flex;
+      gap: 6px;
+      background: #0f172a;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+    }
+    .lang-btn {
+      padding: 6px 10px;
+      border-radius: 7px;
+      border: 0;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .lang-btn.active {
+      background: #2563eb;
+      color: #fff;
+    }
     .grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -101,48 +130,57 @@
 </head>
 <body>
   <main class="card">
-    <h1>OpsVoice</h1>
-    <p class="sub">Fale ou escreva fora de ordem (campo, máquina, RH, gerência ou diretoria). Revise e envie para A:S.</p>
+    <div class="top-bar">
+      <div>
+        <h1>OpsVoice</h1>
+        <p class="sub" id="subText"></p>
+      </div>
+      <div class="lang-group" role="group" aria-label="Language selector">
+        <button type="button" class="lang-btn" data-lang="en-US">EN</button>
+        <button type="button" class="lang-btn" data-lang="es-ES">ES</button>
+        <button type="button" class="lang-btn" data-lang="pt-BR">PT</button>
+      </div>
+    </div>
 
     <form id="formLancamento">
       <div class="grid">
         <div class="full">
-          <label for="descricao">Descrição do relato (voz ou texto)</label>
-          <textarea id="descricao" name="descricao" placeholder="Ex: Funcionária Claudineia, minha matrícula é 8079, horário 10:06, trator..."></textarea>
-          <div class="hint">Não precisa seguir ordem fixa. Tolera erros comuns de ditado no celular (palavras repetidas, números por extenso e frações).</div>
+          <label for="descricao" id="lblDescricao"></label>
+          <textarea id="descricao" name="descricao"></textarea>
+          <div class="hint" id="hintDescricao"></div>
         </div>
         <div>
-          <label for="data">Data</label>
+          <label for="data" id="lblData"></label>
           <input id="data" name="data" type="date" required />
         </div>
         <div>
-          <label for="hora">Hora</label>
+          <label for="hora" id="lblHora"></label>
           <input id="hora" name="hora" type="time" step="1" required />
         </div>
         <div>
-          <label for="operador">Operador / Matrícula / Setor</label>
-          <input id="operador" name="operador" type="text" placeholder="Ex: CLAUDINEIA/8079" />
+          <label for="operador" id="lblOperador"></label>
+          <input id="operador" name="operador" type="text" />
         </div>
         <div>
-          <label for="equipamento">Equipamento / Frente</label>
-          <input id="equipamento" name="equipamento" type="text" placeholder="Ex: TRATOR DE PLANTIO ou ADMINISTRATIVO" />
+          <label for="equipamento" id="lblEquipamento"></label>
+          <input id="equipamento" name="equipamento" type="text" />
         </div>
         <div>
-          <label for="categoria">Categoria / Placa</label>
-          <input id="categoria" name="categoria" type="text" placeholder="Ex: TRATOR ou FERTILIZADORA" />
+          <label for="categoria" id="lblCategoria"></label>
+          <input id="categoria" name="categoria" type="text" />
         </div>
         <div>
-          <label for="local">Operação / Local</label>
-          <input id="local" name="local" type="text" placeholder="Ex: CAMPO NORTE ou ESCRITÓRIO" />
+          <label for="local" id="lblLocal"></label>
+          <input id="local" name="local" type="text" />
         </div>
       </div>
 
-      <div id="preview" class="preview">Prévia automática: aguardando relato.</div>
+      <div id="preview" class="preview"></div>
 
       <div class="actions">
-        <button type="button" class="btn-voice" id="btnVoz">Falar relato</button>
-        <button type="submit" class="btn-primary" id="btnEnviar">Enviar para planilha</button>
-        <button type="button" class="btn-secondary" id="btnLimpar">Limpar</button>
+        <button type="button" class="btn-voice" id="btnVoz"></button>
+        <button type="submit" class="btn-primary" id="btnEnviar"></button>
+        <button type="button" class="btn-secondary" id="btnLimpar"></button>
       </div>
     </form>
 
@@ -150,6 +188,128 @@
   </main>
 
   <script>
+    const I18N = {
+      "en-US": {
+        title: "OpsVoice – Field Logs",
+        sub: "Speak or write out of order (field, machinery, HR, management, or executive). Review and send to A:S.",
+        lblDescricao: "Report description (voice or text)",
+        phDescricao: "Ex: Operator Claudineia, badge 8079, time 10:06, planter tractor, 1.5 tons corn...",
+        hintDescricao: "No fixed order required. Handles common dictation slips, repeated words, and fractions.",
+        lblData: "Date",
+        lblHora: "Time",
+        lblOperador: "Operator / Badge / Dept",
+        phOperador: "Ex: CLAUDINEIA/8079",
+        lblEquipamento: "Equipment / Unit",
+        phEquipamento: "Ex: PLANTER TRACTOR or ADMIN",
+        lblCategoria: "Category / Plate",
+        phCategoria: "Ex: TRACTOR or SPREADER",
+        lblLocal: "Operation / Location",
+        phLocal: "Ex: NORTH FIELD or OFFICE",
+        previewEmpty: "Auto preview: waiting for report.",
+        previewFmt: (p) =>
+          `Preview A:S → Op: ${p.op} | Eq: ${p.eq} | Cat: ${p.cat} | Loc: ${p.loc} | ` +
+          `Diesel: ${p.diesel}L | Mineral: ${p.mineral}L | DEF/ARLA: ${p.arla}L | ` +
+          `Fert/Grain: ${p.fert} | Time: ${p.hora}`,
+        btnVoice: "Speak report",
+        btnVoiceStop: "Stop voice",
+        btnVoiceUnavailable: "Voice unavailable in this browser",
+        btnSend: "Send to sheet",
+        btnClear: "Clear",
+        voicePaused: "Microphone paused. Review or click Send.",
+        voiceListening: "Listening... speak your report (short pauses continue).",
+        voiceCaptured: "Voice captured. Review and click Send.",
+        voiceError: "Could not capture audio. Type normally.",
+        sending: "Sending entry...",
+        sentOk: (id) => `Saved successfully! ID: ${id || "ok"}`,
+        sendErr: (msg) => `Send failed: ${msg}`,
+        opFert: (loc) => loc ? `Apply fertilizer at ${loc}` : "Apply fertilizer",
+        opMaintFallback: "all good"
+      },
+      "es-ES": {
+        title: "OpsVoice – Registros",
+        sub: "Habla o escribe sin orden fijo (campo, maquinaria, RR. HH., gerencia o dirección). Revisa y envía a A:S.",
+        lblDescricao: "Descripción del parte (voz o texto)",
+        phDescricao: "Ej: Operadora Claudineia, legajo 8079, hora 10:06, tractor sembrador, 1.5 toneladas maíz...",
+        hintDescricao: "No requiere orden fijo. Tolera errores comunes de dictado, repeticiones y fracciones.",
+        lblData: "Fecha",
+        lblHora: "Hora",
+        lblOperador: "Operador / Legajo / Área",
+        phOperador: "Ej: CLAUDINEIA/8079",
+        lblEquipamento: "Equipo / Frente",
+        phEquipamento: "Ej: TRACTOR SEMBRADOR o ADMIN",
+        lblCategoria: "Categoría / Patente",
+        phCategoria: "Ej: TRACTOR o FERTILIZADORA",
+        lblLocal: "Operación / Ubicación",
+        phLocal: "Ej: CAMPO NORTE o OFICINA",
+        previewEmpty: "Vista previa automática: esperando parte.",
+        previewFmt: (p) =>
+          `Vista A:S → Op: ${p.op} | Eq: ${p.eq} | Cat: ${p.cat} | Ub: ${p.loc} | ` +
+          `Diésel: ${p.diesel}L | Mineral: ${p.mineral}L | Urea/ARLA: ${p.arla}L | ` +
+          `Fert/Grano: ${p.fert} | Hora: ${p.hora}`,
+        btnVoice: "Dictar parte",
+        btnVoiceStop: "Detener voz",
+        btnVoiceUnavailable: "Voz no disponible en este navegador",
+        btnSend: "Enviar a hoja",
+        btnClear: "Limpiar",
+        voicePaused: "Micrófono en pausa. Revisa o pulsa Enviar.",
+        voiceListening: "Escuchando... dicta el parte (las pausas cortas continúan).",
+        voiceCaptured: "Voz capturada. Revisa y pulsa Enviar.",
+        voiceError: "No se pudo capturar el audio. Escribe normalmente.",
+        sending: "Enviando registro...",
+        sentOk: (id) => `¡Guardado con éxito! ID: ${id || "ok"}`,
+        sendErr: (msg) => `Error al enviar: ${msg}`,
+        opFert: (loc) => loc ? `Aplicar fertilizante en ${loc}` : "Aplicar fertilizante",
+        opMaintFallback: "todo ok"
+      },
+      "pt-BR": {
+        title: "OpsVoice – Lançamentos",
+        sub: "Fale ou escreva fora de ordem (campo, máquina, RH, gerência ou diretoria). Revise e envie para A:S.",
+        lblDescricao: "Descrição do relato (voz ou texto)",
+        phDescricao: "Ex: Funcionária Claudineia, matrícula 8079, horário 10:06, trator...",
+        hintDescricao: "Não precisa seguir ordem fixa. Tolera erros comuns de ditado no celular (palavras repetidas, números por extenso e frações).",
+        lblData: "Data",
+        lblHora: "Hora",
+        lblOperador: "Operador / Matrícula / Setor",
+        phOperador: "Ex: CLAUDINEIA/8079",
+        lblEquipamento: "Equipamento / Frente",
+        phEquipamento: "Ex: TRATOR DE PLANTIO ou ADMINISTRATIVO",
+        lblCategoria: "Categoria / Placa",
+        phCategoria: "Ex: TRATOR ou FERTILIZADORA",
+        lblLocal: "Operação / Local",
+        phLocal: "Ex: CAMPO NORTE ou ESCRITÓRIO",
+        previewEmpty: "Prévia automática: aguardando relato.",
+        previewFmt: (p) =>
+          `Prévia A:S → Resp: ${p.op} | Equip: ${p.eq} | Cat: ${p.cat} | Local: ${p.loc} | ` +
+          `Diesel: ${p.diesel}L | Mineral: ${p.mineral}L | ARLA: ${p.arla}L | ` +
+          `Fert/Grãos: ${p.fert} | Hora: ${p.hora}`,
+        btnVoice: "Falar relato",
+        btnVoiceStop: "Parar voz",
+        btnVoiceUnavailable: "Voz indisponível neste navegador",
+        btnSend: "Enviar para planilha",
+        btnClear: "Limpar",
+        voicePaused: "Microfone pausado. Revise ou clique em Enviar.",
+        voiceListening: "Ouvindo... fale o relato (pausas curtas continuam).",
+        voiceCaptured: "Relato capturado por voz. Revise e clique em Enviar.",
+        voiceError: "Não foi possível capturar o áudio. Digite normalmente.",
+        sending: "Enviando lançamento...",
+        sentOk: (id) => `Gravado com sucesso! ID: ${id || "ok"}`,
+        sendErr: (msg) => `Falha ao enviar: ${msg}`,
+        opFert: (loc) => loc ? `Passar fertilizante no ${loc}` : "Passar fertilizante",
+        opMaintFallback: "tudo ok"
+      }
+    };
+
+    function detectarIdiomaInicial() {
+      const salvo = localStorage.getItem("opsvoice_lang");
+      if (salvo && I18N[salvo]) return salvo;
+      const nav = (navigator.language || "en-US").toLowerCase();
+      if (nav.startsWith("pt")) return "pt-BR";
+      if (nav.startsWith("es")) return "es-ES";
+      return "en-US";
+    }
+
+    let currentLang = detectarIdiomaInicial();
+
     const form = document.getElementById("formLancamento");
     const statusEl = document.getElementById("status");
     const previewEl = document.getElementById("preview");
@@ -180,6 +340,60 @@
       ocorrencias: "tudo ok"
     };
 
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let gravacaoAtiva = false;
+    let enviando = false;
+    let textoBaseAntesDaSessao = "";
+
+    function aplicarIdioma(lang) {
+      currentLang = I18N[lang] ? lang : "en-US";
+      localStorage.setItem("opsvoice_lang", currentLang);
+      document.documentElement.lang = currentLang;
+
+      const t = I18N[currentLang];
+      document.title = t.title;
+      document.getElementById("subText").textContent = t.sub;
+      document.getElementById("lblDescricao").textContent = t.lblDescricao;
+      descricaoEl.placeholder = t.phDescricao;
+      document.getElementById("hintDescricao").textContent = t.hintDescricao;
+      document.getElementById("lblData").textContent = t.lblData;
+      document.getElementById("lblHora").textContent = t.lblHora;
+      document.getElementById("lblOperador").textContent = t.lblOperador;
+      operadorEl.placeholder = t.phOperador;
+      document.getElementById("lblEquipamento").textContent = t.lblEquipamento;
+      equipamentoEl.placeholder = t.phEquipamento;
+      document.getElementById("lblCategoria").textContent = t.lblCategoria;
+      categoriaEl.placeholder = t.phCategoria;
+      document.getElementById("lblLocal").textContent = t.lblLocal;
+      localEl.placeholder = t.phLocal;
+      btnEnviar.textContent = t.btnSend;
+      btnLimpar.textContent = t.btnClear;
+
+      if (!SpeechRecognition) {
+        btnVoz.disabled = true;
+        btnVoz.textContent = t.btnVoiceUnavailable;
+      } else {
+        btnVoz.textContent = gravacaoAtiva ? t.btnVoiceStop : t.btnVoice;
+        if (recognition) {
+          recognition.lang = currentLang;
+          if (gravacaoAtiva) {
+            try { recognition.stop(); } catch (_) {}
+          }
+        }
+      }
+
+      document.querySelectorAll(".lang-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.lang === currentLang);
+      });
+
+      if (descricaoEl.value.trim()) {
+        extrairTudo(descricaoEl.value, false);
+      } else {
+        atualizarPreview();
+      }
+    }
+
     function dataHoraLocal() {
       const now = new Date();
       const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
@@ -202,25 +416,30 @@
       return removerAcentos(str)
         .replace(/\bfetil\w*\b/g, "fertilizadora")
         .replace(/\bfertilizan\w*\b/g, "fertilizante")
+        .replace(/\bfertilizer\w*\b/g, "fertilizante")
+        .replace(/\bfertilizante\b/g, "fertilizante")
         .replace(/\btonelas?\b/g, "toneladas")
+        .replace(/\btons?\b/g, "toneladas")
         .replace(/\btoneladas?\s+que\b/g, "tonelada e")
         .replace(/\bmatr[ií]cula\b/g, "matricula")
+        .replace(/\bbadge\b/g, "matricula")
+        .replace(/\blegajo\b/g, "matricula")
         .replace(/\bhor[aá]rio\b/g, "horario")
         .replace(/\babasteci\s+abastecid[oa]s?\b/g, "abasteci")
         .replace(/\b(\w+)\s+\1\b/g, "$1")
-        .replace(/\b(uma|um)\b/g, "1")
-        .replace(/\b(duas|dois)\b/g, "2")
-        .replace(/\b(tres|três)\b/g, "3")
-        .replace(/\b(quatro)\b/g, "4")
-        .replace(/\b(cinco)\b/g, "5")
-        .replace(/\b(seis)\b/g, "6")
-        .replace(/\b(sete)\b/g, "7")
-        .replace(/\b(oito)\b/g, "8")
-        .replace(/\b(nove)\b/g, "9")
-        .replace(/\b(dez)\b/g, "10")
-        .replace(/\b(doze)\b/g, "12")
-        .replace(/\b(quinze)\b/g, "15")
-        .replace(/\b(vinte)\b/g, "20")
+        .replace(/\b(uma|um|one|uno|una)\b/g, "1")
+        .replace(/\b(duas|dois|two|dos)\b/g, "2")
+        .replace(/\b(tres|três|three)\b/g, "3")
+        .replace(/\b(quatro|four|cuatro)\b/g, "4")
+        .replace(/\b(cinco|five)\b/g, "5")
+        .replace(/\b(seis|six)\b/g, "6")
+        .replace(/\b(sete|seven|siete)\b/g, "7")
+        .replace(/\b(oito|eight|ocho)\b/g, "8")
+        .replace(/\b(nove|nine|nueve)\b/g, "9")
+        .replace(/\b(dez|ten|diez)\b/g, "10")
+        .replace(/\b(doze|twelve|doce)\b/g, "12")
+        .replace(/\b(quinze|fifteen|quince)\b/g, "15")
+        .replace(/\b(vinte|twenty|veinte)\b/g, "20")
         .replace(/\b(\d{1,3})\.(\d{3})\b/g, "$1$2");
     }
 
@@ -228,12 +447,10 @@
       let s = corrigirErrosVoz(texto)
         .replace(/\b(\d+),(\d+)\b/g, "$1.$2")
         .replace(/\be\s+meia\b/g, " e 0.5 ")
-        .replace(/\bmeia\b/g, "0.5")
-        .replace(/\bgramas?\b/g, " g ")
-        .replace(/\bquilos?\b/g, " kg ")
-        .replace(/\bkilos?\b/g, " kg ")
-        .replace(/\btoneladas?\b/g, " t ")
-        .replace(/\bton\b/g, " t ");
+        .replace(/\b(meia|half|media)\b/g, "0.5")
+        .replace(/\b(gramas?|grams?)\b/g, " g ")
+        .replace(/\b(quilos?|kilos?|kilograms?|lbs?|pounds?)\b/g, " kg ")
+        .replace(/\b(toneladas?|ton|tons?)\b/g, " t ");
 
       s = s.replace(/\b(\d+(?:\.\d+)?)\s*mil(?:\s+e\s+(\d+(?:\.\d+)?))?\b/g, (_, m, r) => {
         const baseMil = Number(m) * 1000;
@@ -259,7 +476,7 @@
       if (!janelas) return 0;
 
       let totalKg = 0;
-      const reParte = /(\d+(?:\.\d+)?)\s*(t|kg|g|sacos?|sc|l|litros?|ml)?/gi;
+      const reParte = /(\d+(?:\.\d+)?)\s*(t|kg|g|sacos?|sc|l|litros?|gallons?|gal|ml)?/gi;
 
       for (const janela of janelas) {
         let match;
@@ -281,13 +498,13 @@
 
     function extrairNumeroFlexivel(texto, palavrasChave, opcoes = {}) {
       const base = normalizarTextoNumero(texto);
-      const unidades = "l|litros?|ml|kg|kilos?|quilos?|sacos?|sc|t|ton|tonelas|toneladas";
+      const unidades = "l|litros?|gallons?|gal|ml|kg|kilos?|quilos?|sacos?|sc|t|ton|tonelas|toneladas";
 
       for (const kw of palavrasChave) {
         const kwLimpo = removerAcentos(kw);
 
         const antes = new RegExp(
-          `(\\d+(?:\\.\\d+)?)\\s*(mil)?\\s*(${unidades})?\\s*(?:de\\s+|da\\s+|do\\s+|em\\s+)?(?:oleo\\s+)?${kwLimpo}\\b`,
+          `(\\d+(?:\\.\\d+)?)\\s*(mil)?\\s*(${unidades})?\\s*(?:de\\s+|da\\s+|do\\s+|em\\s+|of\\s+)?(?:oleo\\s+)?${kwLimpo}\\b`,
           "i"
         );
         const mAntes = base.match(antes);
@@ -300,7 +517,7 @@
         }
 
         const depois = new RegExp(
-          `\\b(?:oleo\\s+)?${kwLimpo}\\b\\s*(?:de\\s+|da\\s+|do\\s+|em\\s+|com\\s+|:|-)?\\s*(\\d+(?:\\.\\d+)?)\\s*(mil)?\\s*(${unidades})?`,
+          `\\b(?:oleo\\s+)?${kwLimpo}\\b\\s*(?:de\\s+|da\\s+|do\\s+|em\\s+|com\\s+|of\\s+|:|-)?\\s*(\\d+(?:\\.\\d+)?)\\s*(mil)?\\s*(${unidades})?`,
           "i"
         );
         const mDepois = base.match(depois);
@@ -320,7 +537,7 @@
       if (hm) {
         return `${hm[1].padStart(2, "0")}:${hm[2]}:${(hm[3] || "00").padStart(2, "0")}`;
       }
-      const hTexto = base.match(/(?:horario|as|hora)\s*(?:de\s*)?([01]?\d|2[0-3])(?:\s*h\s*|\s*horas?\s*(?:e\s*)?|\s+)([0-5]\d)\b/);
+      const hTexto = base.match(/(?:horario|as|hora|time|at)\s*(?:de\s*)?([01]?\d|2[0-3])(?:\s*h\s*|\s*horas?\s*(?:e\s*)?|\s+)([0-5]\d)\b/);
       if (hTexto) {
         return `${hTexto[1].padStart(2, "0")}:${hTexto[2]}:00`;
       }
@@ -328,21 +545,21 @@
     }
 
     function extrairResponsavel(base) {
-      const stopwords = new Set(["MINHA", "MEU", "MATRICULA", "E", "EH", "HORARIO", "DE", "DO", "DA", "NO", "NA", "COM"]);
+      const stopwords = new Set(["MINHA", "MEU", "MATRICULA", "E", "EH", "HORARIO", "DE", "DO", "DA", "NO", "NA", "COM", "MY", "IS", "AT"]);
 
       const mat =
-        base.match(/matr[ií]cula\s*(?:e|eh|:|-|\s)*(\d{3,6})\b/i)?.[1] ||
-        base.match(/\b(\d{4})\b(?!(?:\s*(?:litro|litros|kg|ton|toneladas|g|gramas)))/i)?.[1] ||
+        base.match(/matricula\s*(?:e|eh|:|-|\s)*(\d{3,6})\b/i)?.[1] ||
+        base.match(/\b(\d{4})\b(?!(?:\s*(?:litro|litros|kg|ton|toneladas|g|gramas|gal|gallons)))/i)?.[1] ||
         "";
 
       const nomeMatch =
-        base.match(/(?:funcionari[oa]|operador(?::a)?|motorista|colaborador(?::a)?|sou)\s+(?:o|a\s+)?([a-z]{2,})/i)?.[1] ||
+        base.match(/(?:funcionari[oa]|operador(?::a)?|operator|motorista|driver|colaborador(?::a)?|sou|im)\s+(?:o|a\s+)?([a-z]{2,})/i)?.[1] ||
         base.match(/^([a-z]{2,})\s+(?:matr|com\s+a|no\s+campo|no\s+escritorio)/i)?.[1] ||
         "";
 
       const nome = nomeMatch && !stopwords.has(nomeMatch.toUpperCase()) ? nomeMatch.toUpperCase() : "";
       const areaCorp =
-        base.match(/\b(rh|recursos\s+humanos|gerencia|diretoria|financeiro|compras|juridico)\b/i)?.[1]?.toUpperCase() || "";
+        base.match(/\b(rh|recursos\s+humanos|gerencia|diretoria|financeiro|compras|juridico|hr|admin|management)\b/i)?.[1]?.toUpperCase() || "";
 
       if (nome && mat) return `${nome}/${mat}`;
       if (nome) return nome;
@@ -352,30 +569,30 @@
     }
 
     function extrairEquipamentoECategoria(base, temFert) {
-      const contextoAdm = /\b(escritorio|rh|recursos\s+humanos|gerencia|diretoria|sede|administrativ[oa])\b/i.test(base);
-      const placa = base.match(/\bplaca\s*[:\-]?\s*([a-z0-9-]{7,8})\b/i)?.[1]?.toUpperCase() || "";
+      const contextoAdm = /\b(escritorio|rh|recursos\s+humanos|gerencia|diretoria|sede|administrativ[oa]|office|admin|management)\b/i.test(base);
+      const placa = base.match(/\b(?:placa|plate)\s*[:\-]?\s*([a-z0-9-]{7,8})\b/i)?.[1]?.toUpperCase() || "";
 
       let equip = "";
       let cat = "";
 
-      if (/\btrator(?:\s+de\s+plantio)?\b/i.test(base)) {
-        equip = /\btrator\s+de\s+plantio\b/i.test(base) ? "TRATOR DE PLANTIO" : "TRATOR";
+      if (/\b(?:trator|tractor)(?:\s+(?:de\s+plantio|planter))?\b/i.test(base)) {
+        equip = /\b(?:trator\s+de\s+plantio|planter\s+tractor)\b/i.test(base) ? "TRATOR DE PLANTIO" : "TRATOR";
         cat = "TRATOR";
-      } else if (/\b(maquina\s+fertilizadora|fertilizadora|adubadeira)\b/i.test(base) || temFert) {
+      } else if (/\b(maquina\s+fertilizadora|fertilizadora|adubadeira|spreader)\b/i.test(base) || temFert) {
         equip = "MAQUINA FERTILIZADORA";
         cat = "FERTILIZADORA";
-      } else if (/\bcaminhao(?:\s+bau|\s+cacamba)?\b/i.test(base)) {
-        equip = /\bcaminhao\s+bau\b/i.test(base) ? "CAMINHAO BAU" : "CAMINHAO";
+      } else if (/\b(?:caminhao|truck)(?:\s+(?:bau|cacamba|box|dump))?\b/i.test(base)) {
+        equip = /\b(?:caminhao\s+bau|box\s+truck)\b/i.test(base) ? "CAMINHAO BAU" : "CAMINHAO";
         cat = "CAMINHAO";
       } else if (/\b(caminhonete|picap(?:e)?|pic\s*cap|pickup)\b/i.test(base)) {
         equip = "CAMINHONETE";
         cat = "CAMINHONETE";
-      } else if (/\b(colheitadeira|pulverizador|retroescavadeira|pa\s*carregadeira)\b/i.test(base)) {
-        const m = base.match(/\b(colheitadeira|pulverizador|retroescavadeira|pa\s*carregadeira)\b/i)[1];
+      } else if (/\b(colheitadeira|pulverizador|retroescavadeira|pa\s*carregadeira|combine|sprayer|backhoe)\b/i.test(base)) {
+        const m = base.match(/\b(colheitadeira|pulverizador|retroescavadeira|pa\s*carregadeira|combine|sprayer|backhoe)\b/i)[1];
         equip = m.toUpperCase();
         cat = m.toUpperCase();
       } else {
-        const codMaq = base.match(/\bmaquina\s+([a-z0-9-]+)\b/i)?.[1];
+        const codMaq = base.match(/\b(?:maquina|machine)\s+([a-z0-9-]+)\b/i)?.[1];
         if (codMaq) {
           equip = `MAQUINA ${codMaq.toUpperCase()}`;
           cat = "MAQUINA";
@@ -391,7 +608,7 @@
 
     function extrairLocal(base, contextoAdm) {
       const locMatch = base.match(
-        /\b(?:campo|fazenda|lavoura|talhao|escritorio|sede|cidade|obra|fabrica|posto(?:\s+de\s+saude)?)(?:\s+(?:norte|sul|leste|oeste|centro))?\b/i
+        /\b(?:campo|fazenda|lavoura|talhao|escritorio|sede|cidade|obra|fabrica|field|farm|office|site)(?:\s+(?:norte|sul|leste|oeste|centro|north|south|east|west))?\b/i
       );
       if (locMatch) return locMatch[0].replace(/\s+/g, " ").trim().toUpperCase();
       if (contextoAdm) return "ESCRITÓRIO";
@@ -399,18 +616,19 @@
     }
 
     function montarOperacao(texto, localNorm, temFert) {
+      const t = I18N[currentLang];
       const base = corrigirErrosVoz(texto);
       const manutMatch = texto.match(
-        /(?:manutencao|manutenção|revisao|revisão|troca\s+de\s+pneu|conserto|abastecimento|admissao|admissão|alinhamento|direcao|direção)/i
+        /(?:manutencao|manutenção|revisao|revisão|troca\s+de\s+pneu|conserto|abastecimento|admissao|admissão|alinhamento|direcao|direção|maintenance|repair|refuel)/i
       );
       if (manutMatch) return manutMatch[0].trim();
 
-      if (temFert || /fertiliz|adub/i.test(base)) {
-        return localNorm ? `Passar fertilizante no ${localNorm}` : "Passar fertilizante";
+      if (temFert || /fertiliz|adub|corn|soy|grain/i.test(base)) {
+        return t.opFert(localNorm);
       }
 
       const trechoLimpo = texto.replace(/\s+/g, " ").trim();
-      if (!trechoLimpo) return "tudo ok";
+      if (!trechoLimpo) return t.opMaintFallback;
       return trechoLimpo.length > 90 ? `${trechoLimpo.slice(0, 87)}...` : trechoLimpo;
     }
 
@@ -430,16 +648,17 @@
       }
 
       const diesel = extrairNumeroFlexivel(t, ["diesel", "oleo diesel", "s10", "s500"]);
-      const oleoMineral = extrairNumeroFlexivel(t, ["oleo mineral", "mineral"]);
-      const arla = extrairNumeroFlexivel(t, ["arla", "arla 32", "oleo arla"]);
-      const outrosOleos = extrairNumeroFlexivel(t, ["outros oleos", "outro oleo", "lubrificante", "graxa"]);
-      const gasolina = extrairNumeroFlexivel(t, ["gasolina"]);
+      const oleoMineral = extrairNumeroFlexivel(t, ["oleo mineral", "mineral", "mineral oil"]);
+      const arla = extrairNumeroFlexivel(t, ["arla", "arla 32", "oleo arla", "def", "urea"]);
+      const outrosOleos = extrairNumeroFlexivel(t, ["outros oleos", "outro oleo", "lubrificante", "graxa", "lube", "grease"]);
+      const gasolina = extrairNumeroFlexivel(t, ["gasolina", "gasoline", "gas"]);
       const fertilizantes = extrairPesoCompostoKg(t, [
-        "fertilizante", "fertilizantes", "adubo", "adubos",
-        "sementes", "semente", "insumo", "insumos",
-        "grao de milho", "graos de milho", "grao", "graos", "milho", "soja", "plantar"
+        "fertilizante", "fertilizantes", "fertilizer", "adubo", "adubos",
+        "sementes", "semente", "seeds", "seed", "insumo", "insumos",
+        "grao de milho", "graos de milho", "grao", "graos", "grain", "grains",
+        "milho", "corn", "soja", "soy", "soybeans", "plantar"
       ]);
-      const suplementos = extrairNumeroFlexivel(t, ["suplemento", "suplementos", "limpeza", "limpezas"]);
+      const suplementos = extrairNumeroFlexivel(t, ["suplemento", "suplementos", "limpeza", "limpezas", "supplement"]);
 
       if (!t) {
         extra = {
@@ -450,7 +669,7 @@
         return;
       }
 
-      const temFert = fertilizantes > 0 || /fertiliz|adub/i.test(base);
+      const temFert = fertilizantes > 0 || /fertiliz|adub|corn|soy|grain/i.test(base);
       const resp = extrairResponsavel(base);
       if (resp && (forcarSobrescrita || !operadorEl.value.trim())) {
         operadorEl.value = resp;
@@ -478,7 +697,7 @@
         fertilizantes,
         suplementos,
         manutencao: montarOperacao(t, localEl.value.trim() || localNorm, temFert),
-        ocorrencias: /problema|quebr|falha|atras|falta|acidente|ocorrencia/i.test(base)
+        ocorrencias: /problema|quebr|falha|atras|falta|acidente|ocorrencia|broken|issue|error|delay/i.test(base)
           ? "atenção / ocorrência"
           : "tudo ok"
       };
@@ -487,12 +706,30 @@
     }
 
     function atualizarPreview() {
-      const fertLabel = extra.fertilizantes ? `${extra.fertilizantes} kg` : "0";
-      previewEl.textContent =
-        `Prévia A:S → Resp: ${operadorEl.value || "-"} | Equip: ${equipamentoEl.value || "-"} | ` +
-        `Cat: ${categoriaEl.value || "-"} | Local: ${localEl.value || "-"} | ` +
-        `Diesel: ${extra.diesel}L | Mineral: ${extra.oleoMineral}L | ARLA: ${extra.arla}L | ` +
-        `Fert/Grãos: ${fertLabel} | Hora: ${horaEl.value || "-"}`;
+      const t = I18N[currentLang];
+      const temConteudo =
+        descricaoEl.value.trim() ||
+        operadorEl.value.trim() ||
+        equipamentoEl.value.trim() ||
+        extra.fertilizantes > 0 ||
+        extra.diesel > 0;
+
+      if (!temConteudo) {
+        previewEl.textContent = t.previewEmpty;
+        return;
+      }
+
+      previewEl.textContent = t.previewFmt({
+        op: operadorEl.value || "-",
+        eq: equipamentoEl.value || "-",
+        cat: categoriaEl.value || "-",
+        loc: localEl.value || "-",
+        diesel: extra.diesel,
+        mineral: extra.oleoMineral,
+        arla: extra.arla,
+        fert: extra.fertilizantes ? `${extra.fertilizantes} kg` : "0",
+        hora: horaEl.value || "-"
+      });
     }
 
     function mostrarStatus(msg, tipo) {
@@ -500,8 +737,21 @@
       statusEl.className = "status " + tipo;
     }
 
+    function pararVoz(silencioso = false) {
+      gravacaoAtiva = false;
+      try { if (recognition) recognition.stop(); } catch (_) {}
+      btnVoz.textContent = I18N[currentLang].btnVoice;
+      if (!silencioso) {
+        mostrarStatus(I18N[currentLang].voicePaused, "ok");
+      }
+    }
+
     dataHoraLocal();
-    atualizarPreview();
+    aplicarIdioma(currentLang);
+
+    document.querySelectorAll(".lang-btn").forEach((btn) => {
+      btn.addEventListener("click", () => aplicarIdioma(btn.dataset.lang));
+    });
 
     dataEl.addEventListener("change", () => { dataEditadaManualmente = true; atualizarPreview(); });
     horaEl.addEventListener("change", () => { horaEditadaManualmente = true; atualizarPreview(); });
@@ -513,32 +763,11 @@
       });
     });
 
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let pararVoz = () => {};
-    let setEnviandoVoz = () => {};
-
     if (SpeechRecognition && btnVoz) {
-      const recognition = new SpeechRecognition();
-      recognition.lang = "pt-BR";
+      recognition = new SpeechRecognition();
+      recognition.lang = currentLang;
       recognition.continuous = true;
       recognition.interimResults = true;
-
-      let gravacaoAtiva = false;
-      let enviando = false;
-      let textoBaseAntesDaSessao = "";
-
-      setEnviandoVoz = (valor) => {
-        enviando = Boolean(valor);
-      };
-
-      pararVoz = (silencioso = false) => {
-        gravacaoAtiva = false;
-        try { recognition.stop(); } catch (_) {}
-        btnVoz.textContent = "Falar relato";
-        if (!silencioso) {
-          mostrarStatus("Microfone pausado. Revise ou clique em Enviar.", "ok");
-        }
-      };
 
       btnVoz.addEventListener("click", () => {
         if (gravacaoAtiva) {
@@ -548,8 +777,9 @@
         gravacaoAtiva = true;
         enviando = false;
         textoBaseAntesDaSessao = descricaoEl.value.trim();
-        btnVoz.textContent = "Parar voz";
-        mostrarStatus("Ouvindo... fale o relato (pausas curtas continuam).", "ok");
+        recognition.lang = currentLang;
+        btnVoz.textContent = I18N[currentLang].btnVoiceStop;
+        mostrarStatus(I18N[currentLang].voiceListening, "ok");
         try { recognition.start(); } catch (_) {}
       });
 
@@ -561,24 +791,23 @@
           if (event.results[i].isFinal) finalTxt += trecho + " ";
           else interimTxt += trecho;
         }
-        const combinado = [textoBaseAntesDaSessao, finalTxt.trim(), interimTxt.trim()]
+        descricaoEl.value = [textoBaseAntesDaSessao, finalTxt.trim(), interimTxt.trim()]
           .filter(Boolean)
           .join(" ");
-        descricaoEl.value = combinado;
         extrairTudo(descricaoEl.value, true);
-        mostrarStatus("Relato capturado por voz. Revise e clique em Enviar.", "ok");
+        mostrarStatus(I18N[currentLang].voiceCaptured, "ok");
       };
 
       recognition.onerror = (event) => {
         if (event.error === "no-speech" && gravacaoAtiva && !enviando) return;
         gravacaoAtiva = false;
-        btnVoz.textContent = "Falar relato";
-        mostrarStatus("Não foi possível capturar o áudio. Digite normalmente.", "err");
+        btnVoz.textContent = I18N[currentLang].btnVoice;
+        mostrarStatus(I18N[currentLang].voiceError, "err");
       };
 
       recognition.onend = () => {
         if (!gravacaoAtiva || enviando) {
-          btnVoz.textContent = "Falar relato";
+          btnVoz.textContent = I18N[currentLang].btnVoice;
           return;
         }
         textoBaseAntesDaSessao = descricaoEl.value.trim();
@@ -588,13 +817,10 @@
           }
         }, 250);
       };
-    } else if (btnVoz) {
-      btnVoz.disabled = true;
-      btnVoz.textContent = "Voz indisponível neste navegador";
     }
 
     btnLimpar.addEventListener("click", () => {
-      setEnviandoVoz(false);
+      enviando = false;
       pararVoz(true);
       form.reset();
       dataEditadaManualmente = false;
@@ -606,11 +832,11 @@
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      setEnviandoVoz(true);
+      enviando = true;
       pararVoz(true);
       extrairTudo(descricaoEl.value, false);
       btnEnviar.disabled = true;
-      mostrarStatus("Enviando lançamento...", "ok");
+      mostrarStatus(I18N[currentLang].sending, "ok");
 
       const payload = {
         data: dataEl.value,
@@ -629,6 +855,7 @@
         suplementos: extra.suplementos,
         manutencao: extra.manutencao,
         ocorrencias: extra.ocorrencias,
+        idioma: currentLang,
         origem: "pwa-form"
       };
 
@@ -639,9 +866,9 @@
           body: JSON.stringify(payload)
         });
         const data = await resp.json().catch(() => ({}));
-        if (!resp.ok) throw new Error(data.error?.message || data.error || `Erro HTTP ${resp.status}`);
+        if (!resp.ok) throw new Error(data.error?.message || data.error || `HTTP ${resp.status}`);
 
-        mostrarStatus(`Gravado com sucesso! ID: ${data.id || "ok"}`, "ok");
+        mostrarStatus(I18N[currentLang].sentOk(data.id), "ok");
         descricaoEl.value = "";
         operadorEl.value = "";
         equipamentoEl.value = "";
@@ -652,8 +879,8 @@
         dataHoraLocal();
         extrairTudo("", true);
       } catch (err) {
-        setEnviandoVoz(false);
-        mostrarStatus("Falha ao enviar: " + err.message, "err");
+        enviando = false;
+        mostrarStatus(I18N[currentLang].sendErr(err.message), "err");
       } finally {
         btnEnviar.disabled = false;
       }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#0f172a" />
-  <title>OpsVoice — Lançamentos</title>
+  <title>OpsVoice – Lançamentos</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -50,6 +50,7 @@
       background: #0f172a;
       color: #f8fafc;
       font-size: 14px;
+      font-family: inherit;
     }
     textarea { min-height: 112px; resize: vertical; }
     .hint { font-size: 12px; color: #94a3b8; margin-top: 4px; }
@@ -76,6 +77,7 @@
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
+      font-family: inherit;
     }
     .btn-primary { background: #2563eb; color: #fff; flex: 1; }
     .btn-voice { background: #0f766e; color: #fff; }
@@ -106,8 +108,8 @@
       <div class="grid">
         <div class="full">
           <label for="descricao">Descrição do relato (voz ou texto)</label>
-          <textarea id="descricao" name="descricao" placeholder="Ex: Funcionária Claudineia, minha matrícula é 8079, horário 10:06, trator de plantio no campo norte, 200 l de óleo arla, 129 litros de diesel e quatro toneladas de grão de milho..." required></textarea>
-          <div class="hint">Não precisa seguir ordem fixa. Tolera erros comuns de ditado no celular (palavras repetidas, números por extenso, toneladas e grãos).</div>
+          <textarea id="descricao" name="descricao" placeholder="Ex: Funcionária Claudineia, minha matrícula é 8079, horário 10:06, trator..."></textarea>
+          <div class="hint">Não precisa seguir ordem fixa. Tolera erros comuns de ditado no celular (palavras repetidas, números por extenso).</div>
         </div>
         <div>
           <label for="data">Data</label>
@@ -242,7 +244,7 @@
         }
 
         const depois = new RegExp(
-          `\\b(?:oleo\\s+)?${kwLimpo}\\b\\s*(?:de\\s+|com\\s+|em\\s+|:|-)?\\s*(\\d+(?:[.,]\\d+)?)\\s*(mil)?\\s*(${unidades})?`,
+          `\\b(?:oleo\\s+)?${kwLimpo}\\b\\s*(?:de\\s+|da\\s+|do\\s+|em\\s+|com\\s+|:|-)?\\s*(\\d+(?:[.,]\\d+)?)\\s*(mil)?\\s*(${unidades})?`,
           "i"
         );
         const mDepois = base.match(depois);
@@ -274,11 +276,11 @@
 
       const mat =
         base.match(/matr[ií]cula\s*(?:e|eh|:|-|\s)*(\d{3,6})\b/i)?.[1] ||
-        base.match(/\b(\d{4})\b(?!\s*(?:l|litros?|kg|ton|toneladas?))/i)?.[1] ||
+        base.match(/\b(\d{4})\b(?!(?:\s*(?:litro|litros|kg|ton|toneladas)))/i)?.[1] ||
         "";
 
       const nomeMatch =
-        base.match(/(?:funcionari[oa]|operador(?:a)?|motorista|colaborador(?:a)?|sou\s+(?:o|a))\s+([a-z]{2,})/i)?.[1] ||
+        base.match(/(?:funcionari[oa]|operador(?::a)?|motorista|colaborador(?::a)?|sou)\s+(?:o|a\s+)?([a-z]{2,})/i)?.[1] ||
         base.match(/^([a-z]{2,})\s+(?:matr|com\s+a|no\s+campo|no\s+escritorio)/i)?.[1] ||
         "";
 
@@ -333,7 +335,7 @@
 
     function extrairLocal(base, contextoAdm) {
       const locMatch = base.match(
-        /\b(?:campo|fazenda|lavoura|talhao|escritorio|sede|cidade|obra|fabrica|posto(?:\s+de\s+saude)?)(?:\s+(?:norte|sul|leste|oeste|central|zona\s+[a-z0-9]+|regiao\s+[a-z0-9]+))?/i
+        /\b(?:campo|fazenda|lavoura|talhao|escritorio|sede|cidade|obra|fabrica|posto(?:\s+de\s+saude)?)(?:\s+(?:norte|sul|leste|oeste|centro))?\b/i
       );
       if (locMatch) return locMatch[0].replace(/\s+/g, " ").trim().toUpperCase();
       if (contextoAdm) return "ESCRITÓRIO";
@@ -343,7 +345,7 @@
     function montarOperacao(texto, localNorm, temFert) {
       const base = corrigirErrosVoz(texto);
       const manutMatch = texto.match(
-        /(?:manutencao|manutenção|revisao|revisão|troca\s+de\s+pneu|conserto|abastecimento|admissao|admissão|alinhamento|direcao|direção|cotacao|cotação)[^.,;]*/i
+        /(?:manutencao|manutenção|revisao|revisão|troca\s+de\s+pneu|conserto|abastecimento|admissao|admissão|alinhamento|direcao|direção)/i
       );
       if (manutMatch) return manutMatch[0].trim();
 
@@ -458,7 +460,89 @@
       });
     });
 
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let pararVoz = () => {};
+    let setEnviandoVoz = () => {};
+
+    if (SpeechRecognition && btnVoz) {
+      const recognition = new SpeechRecognition();
+      recognition.lang = "pt-BR";
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      let gravacaoAtiva = false;
+      let enviando = false;
+      let textoBaseAntesDaSessao = "";
+
+      setEnviandoVoz = (valor) => {
+        enviando = Boolean(valor);
+      };
+
+      pararVoz = (silencioso = false) => {
+        gravacaoAtiva = false;
+        try { recognition.stop(); } catch (_) {}
+        btnVoz.textContent = "Falar relato";
+        if (!silencioso) {
+          mostrarStatus("Microfone pausado. Revise ou clique em Enviar.", "ok");
+        }
+      };
+
+      btnVoz.addEventListener("click", () => {
+        if (gravacaoAtiva) {
+          pararVoz(false);
+          return;
+        }
+        gravacaoAtiva = true;
+        enviando = false;
+        textoBaseAntesDaSessao = descricaoEl.value.trim();
+        btnVoz.textContent = "Parar voz";
+        mostrarStatus("Ouvindo... fale o relato (pausas curtas continuam).", "ok");
+        try { recognition.start(); } catch (_) {}
+      });
+
+      recognition.onresult = (event) => {
+        let finalTxt = "";
+        let interimTxt = "";
+        for (let i = 0; i < event.results.length; i++) {
+          const trecho = event.results[i][0].transcript;
+          if (event.results[i].isFinal) finalTxt += trecho + " ";
+          else interimTxt += trecho;
+        }
+        const combinado = [textoBaseAntesDaSessao, finalTxt.trim(), interimTxt.trim()]
+          .filter(Boolean)
+          .join(" ");
+        descricaoEl.value = combinado;
+        extrairTudo(descricaoEl.value, true);
+        mostrarStatus("Relato capturado por voz. Revise e clique em Enviar.", "ok");
+      };
+
+      recognition.onerror = (event) => {
+        if (event.error === "no-speech" && gravacaoAtiva && !enviando) return;
+        gravacaoAtiva = false;
+        btnVoz.textContent = "Falar relato";
+        mostrarStatus("Não foi possível capturar o áudio. Digite normalmente.", "err");
+      };
+
+      recognition.onend = () => {
+        if (!gravacaoAtiva || enviando) {
+          btnVoz.textContent = "Falar relato";
+          return;
+        }
+        textoBaseAntesDaSessao = descricaoEl.value.trim();
+        setTimeout(() => {
+          if (gravacaoAtiva && !enviando) {
+            try { recognition.start(); } catch (_) {}
+          }
+        }, 250);
+      };
+    } else if (btnVoz) {
+      btnVoz.disabled = true;
+      btnVoz.textContent = "Voz indisponível neste navegador";
+    }
+
     btnLimpar.addEventListener("click", () => {
+      setEnviandoVoz(false);
+      pararVoz(true);
       form.reset();
       dataEditadaManualmente = false;
       horaEditadaManualmente = false;
@@ -467,34 +551,10 @@
       statusEl.className = "status";
     });
 
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRecognition && btnVoz) {
-      const recognition = new SpeechRecognition();
-      recognition.lang = "pt-BR";
-      recognition.interimResults = false;
-
-      btnVoz.addEventListener("click", () => {
-        mostrarStatus("Ouvindo... fale o relato.", "ok");
-        recognition.start();
-      });
-
-      recognition.onresult = (event) => {
-        const fala = event.results[0][0].transcript;
-        descricaoEl.value = descricaoEl.value ? `${descricaoEl.value} ${fala}` : fala;
-        extrairTudo(descricaoEl.value, true);
-        mostrarStatus("Relato capturado por voz. Revise e clique em Enviar.", "ok");
-      };
-
-      recognition.onerror = () => {
-        mostrarStatus("Não foi possível capturar o áudio. Digite normalmente.", "err");
-      };
-    } else if (btnVoz) {
-      btnVoz.disabled = true;
-      btnVoz.textContent = "Voz indisponível neste navegador";
-    }
-
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      setEnviandoVoz(true);
+      pararVoz(true);
       extrairTudo(descricaoEl.value, false);
       btnEnviar.disabled = true;
       mostrarStatus("Enviando lançamento...", "ok");
@@ -539,6 +599,7 @@
         dataHoraLocal();
         extrairTudo("", true);
       } catch (err) {
+        setEnviandoVoz(false);
         mostrarStatus("Falha ao enviar: " + err.message, "err");
       } finally {
         btnEnviar.disabled = false;

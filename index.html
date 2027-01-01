@@ -109,7 +109,7 @@
         <div class="full">
           <label for="descricao">Descrição do relato (voz ou texto)</label>
           <textarea id="descricao" name="descricao" placeholder="Ex: Funcionária Claudineia, minha matrícula é 8079, horário 10:06, trator..."></textarea>
-          <div class="hint">Não precisa seguir ordem fixa. Tolera erros comuns de ditado no celular (palavras repetidas, números por extenso).</div>
+          <div class="hint">Não precisa seguir ordem fixa. Tolera erros comuns de ditado no celular (palavras repetidas, números por extenso e frações).</div>
         </div>
         <div>
           <label for="data">Data</label>
@@ -223,20 +223,75 @@
         .replace(/\b(\d{1,3})\.(\d{3})\b/g, "$1$2");
     }
 
+    function normalizarTextoNumero(texto) {
+      let s = corrigirErrosVoz(texto)
+        .replace(/\b(\d+),(\d+)\b/g, "$1.$2")
+        .replace(/\be\s+meia\b/g, " e 0.5 ")
+        .replace(/\bmeia\b/g, "0.5")
+        .replace(/\bgramas?\b/g, " g ")
+        .replace(/\bquilos?\b/g, " kg ")
+        .replace(/\bkilos?\b/g, " kg ")
+        .replace(/\btoneladas?\b/g, " t ")
+        .replace(/\bton\b/g, " t ");
+
+      s = s.replace(/\b(\d+(?:\.\d+)?)\s*mil(?:\s+e\s+(\d+(?:\.\d+)?))?\b/g, (_, m, r) => {
+        const baseMil = Number(m) * 1000;
+        const resto = r ? Number(r) : 0;
+        return String(baseMil + resto);
+      });
+      s = s.replace(/\bmil(?:\s+e\s+(\d+(?:\.\d+)?))?\b/g, (_, r) => {
+        return String(1000 + (r ? Number(r) : 0));
+      });
+      return s;
+    }
+
+    function extrairPesoCompostoKg(texto, palavrasChave) {
+      const base = normalizarTextoNumero(texto);
+      const kwPattern = palavrasChave.map(removerAcentos).join("|");
+      if (!kwPattern) return 0;
+
+      const reJanela = new RegExp(
+        `(?:[^.?!;\\n]{0,60}\\b(?:${kwPattern})\\b[^.?!;\\n]{0,60})`,
+        "gi"
+      );
+      const janelas = base.match(reJanela);
+      if (!janelas) return 0;
+
+      let totalKg = 0;
+      const reParte = /(\d+(?:\.\d+)?)\s*(t|kg|g|sacos?|sc|l|litros?|ml)?/gi;
+
+      for (const janela of janelas) {
+        let match;
+        while ((match = reParte.exec(janela)) !== null) {
+          const valor = Number(match[1]);
+          if (Number.isNaN(valor)) continue;
+          const unidade = (match[2] || "").toLowerCase();
+
+          if (unidade === "t") totalKg += valor * 1000;
+          else if (unidade === "g") totalKg += valor / 1000;
+          else if (unidade === "kg" || unidade === "sacos" || unidade === "saco" || unidade === "sc") {
+            totalKg += valor;
+          }
+        }
+      }
+
+      return Number(totalKg.toFixed(3));
+    }
+
     function extrairNumeroFlexivel(texto, palavrasChave, opcoes = {}) {
-      const base = corrigirErrosVoz(texto);
+      const base = normalizarTextoNumero(texto);
       const unidades = "l|litros?|ml|kg|kilos?|quilos?|sacos?|sc|t|ton|tonelas|toneladas";
 
       for (const kw of palavrasChave) {
         const kwLimpo = removerAcentos(kw);
 
         const antes = new RegExp(
-          `(\\d+(?:[.,]\\d+)?)\\s*(mil)?\\s*(${unidades})?\\s*(?:de\\s+|da\\s+|do\\s+|em\\s+)?(?:oleo\\s+)?${kwLimpo}\\b`,
+          `(\\d+(?:\\.\\d+)?)\\s*(mil)?\\s*(${unidades})?\\s*(?:de\\s+|da\\s+|do\\s+|em\\s+)?(?:oleo\\s+)?${kwLimpo}\\b`,
           "i"
         );
         const mAntes = base.match(antes);
         if (mAntes) {
-          let n = Number(mAntes[1].replace(",", "."));
+          let n = Number(mAntes[1]);
           if (mAntes[2]) n *= 1000;
           const unidade = (mAntes[3] || "").toLowerCase();
           if (opcoes.converterTonelada && (unidade === "t" || unidade.startsWith("ton"))) n *= 1000;
@@ -244,12 +299,12 @@
         }
 
         const depois = new RegExp(
-          `\\b(?:oleo\\s+)?${kwLimpo}\\b\\s*(?:de\\s+|da\\s+|do\\s+|em\\s+|com\\s+|:|-)?\\s*(\\d+(?:[.,]\\d+)?)\\s*(mil)?\\s*(${unidades})?`,
+          `\\b(?:oleo\\s+)?${kwLimpo}\\b\\s*(?:de\\s+|da\\s+|do\\s+|em\\s+|com\\s+|:|-)?\\s*(\\d+(?:\\.\\d+)?)\\s*(mil)?\\s*(${unidades})?`,
           "i"
         );
         const mDepois = base.match(depois);
         if (mDepois) {
-          let n = Number(mDepois[1].replace(",", "."));
+          let n = Number(mDepois[1]);
           if (mDepois[2]) n *= 1000;
           const unidade = (mDepois[3] || "").toLowerCase();
           if (opcoes.converterTonelada && (unidade === "t" || unidade.startsWith("ton"))) n *= 1000;
@@ -276,7 +331,7 @@
 
       const mat =
         base.match(/matr[ií]cula\s*(?:e|eh|:|-|\s)*(\d{3,6})\b/i)?.[1] ||
-        base.match(/\b(\d{4})\b(?!(?:\s*(?:litro|litros|kg|ton|toneladas)))/i)?.[1] ||
+        base.match(/\b(\d{4})\b(?!(?:\s*(?:litro|litros|kg|ton|toneladas|g|gramas)))/i)?.[1] ||
         "";
 
       const nomeMatch =
@@ -378,15 +433,11 @@
       const arla = extrairNumeroFlexivel(t, ["arla", "arla 32", "oleo arla"]);
       const outrosOleos = extrairNumeroFlexivel(t, ["outros oleos", "outro oleo", "lubrificante", "graxa"]);
       const gasolina = extrairNumeroFlexivel(t, ["gasolina"]);
-      const fertilizantes = extrairNumeroFlexivel(
-        t,
-        [
-          "fertilizante", "fertilizantes", "adubo", "adubos",
-          "sementes", "semente", "insumo", "insumos",
-          "grao de milho", "graos de milho", "grao", "graos", "milho", "soja"
-        ],
-        { converterTonelada: true }
-      );
+      const fertilizantes = extrairPesoCompostoKg(t, [
+        "fertilizante", "fertilizantes", "adubo", "adubos",
+        "sementes", "semente", "insumo", "insumos",
+        "grao de milho", "graos de milho", "grao", "graos", "milho", "soja", "plantar"
+      ]);
       const suplementos = extrairNumeroFlexivel(t, ["suplemento", "suplementos", "limpeza", "limpezas"]);
 
       if (!t) {
@@ -435,11 +486,12 @@
     }
 
     function atualizarPreview() {
+      const fertLabel = extra.fertilizantes ? `${extra.fertilizantes} kg` : "0";
       previewEl.textContent =
         `Prévia A:S → Resp: ${operadorEl.value || "-"} | Equip: ${equipamentoEl.value || "-"} | ` +
         `Cat: ${categoriaEl.value || "-"} | Local: ${localEl.value || "-"} | ` +
         `Diesel: ${extra.diesel}L | Mineral: ${extra.oleoMineral}L | ARLA: ${extra.arla}L | ` +
-        `Fert/Grãos: ${extra.fertilizantes} | Hora: ${horaEl.value || "-"}`;
+        `Fert/Grãos: ${fertLabel} | Hora: ${horaEl.value || "-"}`;
     }
 
     function mostrarStatus(msg, tipo) {
